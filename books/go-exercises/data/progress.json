@@ -1,0 +1,138 @@
+{
+  "01-variables-and-types": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 5,
+      "updatedAt": "2026-02-14T18:24:26-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 2,
+      "updatedAt": "2026-02-14T18:01:02-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 16,
+      "updatedAt": "2026-02-14T20:35:35-03:00"
+    }
+  },
+  "02-array-gap-analysis": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 15,
+      "updatedAt": "2026-02-14T23:07:45-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 13,
+      "updatedAt": "2026-02-14T23:07:42-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 48,
+      "updatedAt": "2026-02-15T02:16:51-03:00"
+    }
+  },
+  "03-two-pointers": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 12,
+      "updatedAt": "2026-02-15T01:54:08-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 16,
+      "updatedAt": "2026-02-15T02:22:35-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 19,
+      "updatedAt": "2026-02-15T03:15:37-03:00"
+    }
+  },
+  "04-hash-maps": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 6,
+      "updatedAt": "2026-02-15T03:53:05-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 16,
+      "updatedAt": "2026-02-15T04:08:11-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 11,
+      "updatedAt": "2026-02-15T12:26:52-03:00"
+    }
+  },
+  "05-sorting-algorithms": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 10,
+      "updatedAt": "2026-02-15T12:37:09-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 6,
+      "updatedAt": "2026-02-15T21:02:56-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 16,
+      "updatedAt": "2026-02-15T21:03:14-03:00"
+    }
+  },
+  "06-greedy-algorithms": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 8,
+      "updatedAt": "2026-02-15T21:23:28-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 37,
+      "updatedAt": "2026-02-15T22:09:03-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 15,
+      "updatedAt": "2026-02-15T23:01:25-03:00"
+    }
+  },
+  "07-sliding-window": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 28,
+      "updatedAt": "2026-02-16T01:16:28-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 11,
+      "updatedAt": "2026-02-16T20:51:46-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 102,
+      "updatedAt": "2026-02-17T00:36:18-03:00"
+    }
+  },
+  "08-sliding-window": {
+    "exercise-1": {
+      "status": "completed",
+      "attempts": 5,
+      "updatedAt": "2026-02-17T01:05:33-03:00"
+    },
+    "exercise-2": {
+      "status": "completed",
+      "attempts": 5,
+      "updatedAt": "2026-02-17T01:21:42-03:00"
+    },
+    "exercise-3": {
+      "status": "completed",
+      "attempts": 5,
+      "updatedAt": "2026-02-18T15:00:02-03:00"
+    }
+  }
+}

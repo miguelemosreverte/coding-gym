@@ -1,0 +1,9 @@
+{
+  "language": "go",
+  "languageDisplayName": "Go",
+  "fileExtension": ".go",
+  "monacoLanguageId": "go",
+  "runCommand": ["go", "run", "solution.go"],
+  "starterTemplate": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\t// Your code here\n\tfmt.Println(\"Hello, World!\")\n}",
+  "port": 8080
+}

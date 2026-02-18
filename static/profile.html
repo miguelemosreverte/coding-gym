@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learning Profile</title>
+<style>
+:root {
+  --bg-primary: #1e1e2e;
+  --bg-secondary: #181825;
+  --bg-tertiary: #313244;
+  --bg-surface: #262637;
+  --text-primary: #cdd6f4;
+  --text-secondary: #a6adc8;
+  --text-muted: #6c7086;
+  --accent: #89b4fa;
+  --accent-hover: #74c7ec;
+  --green: #a6e3a1;
+  --yellow: #f9e2af;
+  --red: #f38ba8;
+  --peach: #fab387;
+  --border: #45475a;
+  --radius: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+/* ─── Top Bar ─────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  height: 44px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.topbar h1 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.topbar a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  transition: all 0.15s;
+}
+
+.topbar a:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.topbar .lang-badge {
+  background: var(--bg-tertiary);
+  color: var(--accent);
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.topbar-left, .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ─── Profile Content ─────────────────────────────────── */
+.profile-content {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.chart-container {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-height: 160px;
+}
+
+.chart-container svg {
+  width: 100%;
+  display: block;
+}
+
+.chart-container svg text {
+  font-family: inherit;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.chart-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.chart-legend-item .legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.profile-hero {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hero-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  flex: 1;
+  min-width: 120px;
+  text-align: center;
+}
+
+.hero-card .hero-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.hero-card .hero-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.hero-card.green .hero-value { color: var(--green); }
+.hero-card.red .hero-value { color: var(--red); }
+.hero-card.peach .hero-value { color: var(--peach); }
+.hero-card.yellow .hero-value { color: var(--yellow); }
+
+/* Skill bars */
+.profile-skills-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.profile-skill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.profile-skill-row .skill-name {
+  width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.profile-skill-row .bar-track {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.profile-skill-row .bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.6s ease;
+}
+
+.profile-skill-row .bar-fill.low { background: var(--red); }
+.profile-skill-row .bar-fill.mid { background: var(--yellow); }
+.profile-skill-row .bar-fill.good { background: var(--peach); }
+.profile-skill-row .bar-fill.high { background: var(--green); }
+
+.profile-skill-row .skill-score {
+  width: 32px;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Chapter progress */
+.chapter-progress-list {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chapter-progress-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  min-width: 200px;
+  flex: 1;
+}
+
+.chapter-progress-card .cp-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.chapter-progress-card .cp-bar-track {
+  height: 6px;
+  background: var(--bg-tertiary);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.chapter-progress-card .cp-bar-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 3px;
+  transition: width 0.6s ease;
+}
+
+.chapter-progress-card .cp-stats {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Timeline */
+.profile-section-header {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline {
+  position: relative;
+  padding-left: 24px;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+
+.timeline-event {
+  position: relative;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+
+.timeline-event::before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-primary);
+}
+
+.timeline-event.type-insight::before { background: var(--accent); }
+.timeline-event.type-error::before { background: var(--red); }
+.timeline-event.type-milestone::before { background: var(--green); }
+
+.timeline-event .te-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.timeline-event .te-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.te-badge.insight { background: rgba(137,180,250,0.15); color: var(--accent); }
+.te-badge.error { background: rgba(243,139,168,0.15); color: var(--red); }
+.te-badge.milestone { background: rgba(166,227,161,0.15); color: var(--green); }
+
+.timeline-event .te-time {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.timeline-event .te-context {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.timeline-event .te-title {
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.timeline-event .te-detail {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--peach);
+  font-style: italic;
+}
+
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="/" style="color: var(--text-secondary); text-decoration: none; font-size: 12px; padding: 4px 12px; border-radius: 6px; transition: all 0.15s;">&#9664; Books</a>
+    <h1>Learning Profile</h1>
+  </div>
+  <div class="topbar-right">
+    <a href="#" id="backToIDE">Back to IDE</a>
+    <span class="lang-badge" id="langBadge">Go</span>
+  </div>
+</div>
+
+<div class="profile-content" id="profileContent">
+  <div class="loading" id="loadingIndicator">Loading profile...</div>
+
+  <h2 style="font-size: 18px; color: var(--text-primary); margin-bottom: 4px; display: none;" id="profileHeading">Your Learning Journey</h2>
+  <div class="profile-hero" id="profileHeroCards"></div>
+  <div style="display: none;" id="sectionTimeline">
+    <div class="profile-section-header">Completion Timeline</div>
+    <div class="chart-container" id="completionTimeline"></div>
+  </div>
+  <div style="display: none;" id="sectionSkillGrowth">
+    <div class="profile-section-header">Skill Growth</div>
+    <div class="chart-container" id="skillGrowthChart"></div>
+  </div>
+  <div style="display: none;" id="sectionSkills">
+    <div class="profile-section-header">Current Skills</div>
+    <div class="profile-skills-grid" id="profileSkillsGrid"></div>
+  </div>
+  <div style="display: none;" id="sectionChapters">
+    <div class="profile-section-header">Chapter Progress</div>
+    <div class="chapter-progress-list" id="profileChapterProgress"></div>
+  </div>
+  <div style="display: none;" id="sectionActivity">
+    <div class="profile-section-header">Recent Activity</div>
+    <div class="timeline" id="profileTimeline"></div>
+  </div>
+</div>
+
+<script>
+const urlParams = new URLSearchParams(window.location.search);
+const bookSlug = urlParams.get('book');
+if (!bookSlug) {
+  window.location.href = '/';
+}
+const API_BASE = `/api/books/${encodeURIComponent(bookSlug)}`;
+document.getElementById('backToIDE').href = `/index.html?book=${encodeURIComponent(bookSlug)}`;
+
+let chapters = [];
+
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const fullPath = path.startsWith('/api/') ? API_BASE + path.replace('/api', '') : path;
+  const res = await fetch(fullPath, opts);
+  return res.json();
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function formatTimelineTime(timeStr) {
+  if (!timeStr) return '';
+  const d = new Date(timeStr.replace(' ', 'T'));
+  if (isNaN(d)) return timeStr;
+  const diff = Date.now() - d.getTime();
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
+         d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+function renderHeroCards(stats, prog) {
+  const el = document.getElementById('profileHeroCards');
+  const avgAttempts = stats.totalExercises > 0
+    ? (stats.totalAttempts / stats.totalExercises).toFixed(1) : '0';
+  el.innerHTML = `
+    <div class="hero-card green">
+      <div class="hero-value">${stats.completedExercises}/${stats.totalExercises}</div>
+      <div class="hero-label">Exercises Done</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-value">${stats.totalAttempts}</div>
+      <div class="hero-label">Total Runs</div>
+    </div>
+    <div class="hero-card peach">
+      <div class="hero-value">${avgAttempts}</div>
+      <div class="hero-label">Avg Attempts</div>
+    </div>
+    <div class="hero-card red">
+      <div class="hero-value">${stats.compileErrors + stats.logicErrors + stats.runtimeErrors}</div>
+      <div class="hero-label">Total Errors</div>
+    </div>
+    <div class="hero-card yellow">
+      <div class="hero-value">${stats.compileErrors}/${stats.logicErrors}/${stats.runtimeErrors}</div>
+      <div class="hero-label">Compile / Logic / Runtime</div>
+    </div>
+  `;
+}
+
+function renderChapterProgressCards(prog) {
+  const el = document.getElementById('profileChapterProgress');
+  const chapterSlugs = Object.keys(prog).sort();
+  if (chapterSlugs.length === 0) {
+    el.innerHTML = '<div style="color: var(--text-muted); font-size: 12px;">No chapters started yet.</div>';
+    return;
+  }
+  el.innerHTML = chapterSlugs.map(slug => {
+    const exercises = prog[slug];
+    const exKeys = Object.keys(exercises);
+    const completed = exKeys.filter(k => exercises[k].status === 'completed').length;
+    const total = exKeys.length;
+    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    const totalAttempts = exKeys.reduce((sum, k) => sum + (exercises[k].attempts || 0), 0);
+    const ch = (chapters || []).find(c => c.slug === slug);
+    const title = ch ? ch.title : slug;
+    return `<div class="chapter-progress-card">
+      <div class="cp-title">${escapeHtml(title)}</div>
+      <div class="cp-bar-track"><div class="cp-bar-fill" style="width: ${pct}%"></div></div>
+      <div class="cp-stats">${completed}/${total} exercises · ${totalAttempts} attempts · ${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+function renderCompletionTimeline(prog, events) {
+  const el = document.getElementById('completionTimeline');
+  const milestones = [];
+  for (const [chSlug, exercises] of Object.entries(prog)) {
+    for (const [exKey, p] of Object.entries(exercises)) {
+      if (p.status === 'completed' && p.updatedAt) {
+        const ch = (chapters || []).find(c => c.slug === chSlug);
+        milestones.push({
+          time: new Date(p.updatedAt),
+          chapter: ch ? ch.title : chSlug,
+          exercise: exKey.replace('exercise-', 'Ex '),
+          attempts: p.attempts,
+        });
+      }
+    }
+  }
+  milestones.sort((a, b) => a.time - b.time);
+
+  if (milestones.length === 0) {
+    el.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 8px;">No completions yet.</div>';
+    return;
+  }
+
+  const W = 700, H = 120;
+  const padL = 10, padR = 20, padT = 30, padB = 30;
+  const plotW = W - padL - padR;
+  const tMin = milestones[0].time.getTime();
+  const tMax = milestones[milestones.length - 1].time.getTime();
+  const tRange = Math.max(tMax - tMin, 60000);
+  const x = (t) => padL + ((t - tMin) / tRange) * plotW;
+  const midY = padT + (H - padT - padB) / 2;
+
+  const chapterColors = {};
+  const palette = ['#89b4fa', '#a6e3a1', '#fab387', '#f38ba8', '#cba6f7', '#94e2d5', '#f9e2af'];
+  let ci = 0;
+  milestones.forEach(m => {
+    if (!chapterColors[m.chapter]) {
+      chapterColors[m.chapter] = palette[ci % palette.length];
+      ci++;
+    }
+  });
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<line x1="${padL}" y1="${midY}" x2="${W - padR}" y2="${midY}" stroke="#45475a" stroke-width="2"/>`;
+
+  milestones.forEach((m, i) => {
+    const cx = x(m.time.getTime());
+    const color = chapterColors[m.chapter];
+    const above = i % 2 === 0;
+    const labelY = above ? midY - 22 : midY + 28;
+    const lineY = above ? midY - 10 : midY + 10;
+    svg += `<line x1="${cx}" y1="${midY}" x2="${cx}" y2="${lineY}" stroke="${color}" stroke-width="1.5" opacity="0.5"/>`;
+    svg += `<circle cx="${cx}" cy="${midY}" r="6" fill="${color}" stroke="#1e1e2e" stroke-width="2"/>`;
+    svg += `<text x="${cx}" y="${labelY}" text-anchor="middle" fill="#a6adc8" font-size="9">${escapeHtml(m.exercise)}</text>`;
+    svg += `<text x="${cx}" y="${labelY + 11}" text-anchor="middle" fill="#6c7086" font-size="8">${m.attempts} runs</text>`;
+  });
+
+  const fmt = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  svg += `<text x="${padL}" y="${H - 4}" fill="#6c7086" font-size="9">${fmt(milestones[0].time)}</text>`;
+  svg += `<text x="${W - padR}" y="${H - 4}" fill="#6c7086" font-size="9" text-anchor="end">${fmt(milestones[milestones.length - 1].time)}</text>`;
+  svg += `</svg>`;
+
+  let legend = '<div class="chart-legend">';
+  for (const [ch, color] of Object.entries(chapterColors)) {
+    legend += `<div class="chart-legend-item"><div class="legend-swatch" style="background:${color}"></div>${escapeHtml(ch)}</div>`;
+  }
+  legend += '</div>';
+  el.innerHTML = svg + legend;
+}
+
+function renderSkillGrowthChart(history) {
+  const el = document.getElementById('skillGrowthChart');
+  if (!history || history.length === 0) {
+    el.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 8px;">No skill history yet. Run some exercises!</div>';
+    return;
+  }
+
+  const byTopic = {};
+  history.forEach(h => {
+    if (!byTopic[h.topic]) byTopic[h.topic] = [];
+    byTopic[h.topic].push({ time: new Date(h.time.replace(' ', 'T')), score: h.score });
+  });
+
+  const topicEntries = Object.entries(byTopic)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 6);
+
+  if (topicEntries.length === 0) {
+    el.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 8px;">No data yet.</div>';
+    return;
+  }
+
+  const W = 700, H = 200;
+  const padL = 35, padR = 15, padT = 15, padB = 25;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  let tMin = Infinity, tMax = -Infinity;
+  for (const [, pts] of topicEntries) {
+    for (const p of pts) {
+      const t = p.time.getTime();
+      if (t < tMin) tMin = t;
+      if (t > tMax) tMax = t;
+    }
+  }
+  const tRange = Math.max(tMax - tMin, 60000);
+  const x = (t) => padL + ((t - tMin) / tRange) * plotW;
+  const y = (s) => padT + plotH - (s / 10) * plotH;
+
+  const palette = ['#89b4fa', '#a6e3a1', '#fab387', '#f38ba8', '#cba6f7', '#94e2d5'];
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let s = 0; s <= 10; s += 2) {
+    const yy = y(s);
+    svg += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="#313244" stroke-width="0.5"/>`;
+    svg += `<text x="${padL - 5}" y="${yy + 3}" text-anchor="end" fill="#6c7086" font-size="9">${s}</text>`;
+  }
+
+  topicEntries.forEach(([topic, pts], idx) => {
+    const color = palette[idx % palette.length];
+    const sorted = [...pts].sort((a, b) => a.time - b.time);
+    const deduped = [];
+    let lastBucket = -1;
+    for (const p of sorted) {
+      const bucket = Math.floor(p.time.getTime() / 60000);
+      if (bucket !== lastBucket) {
+        deduped.push(p);
+        lastBucket = bucket;
+      }
+    }
+    if (deduped.length < 2) return;
+
+    const pathParts = deduped.map((p, i) => {
+      const px = x(p.time.getTime());
+      const py = y(p.score);
+      return `${i === 0 ? 'M' : 'L'}${px.toFixed(1)},${py.toFixed(1)}`;
+    });
+    svg += `<path d="${pathParts.join(' ')}" fill="none" stroke="${color}" stroke-width="2" opacity="0.8"/>`;
+
+    const last = deduped[deduped.length - 1];
+    svg += `<circle cx="${x(last.time.getTime()).toFixed(1)}" cy="${y(last.score).toFixed(1)}" r="3" fill="${color}"/>`;
+  });
+
+  const fmtDate = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  svg += `<text x="${padL}" y="${H - 4}" fill="#6c7086" font-size="9">${fmtDate(new Date(tMin))}</text>`;
+  svg += `<text x="${W - padR}" y="${H - 4}" fill="#6c7086" font-size="9" text-anchor="end">${fmtDate(new Date(tMax))}</text>`;
+  svg += `</svg>`;
+
+  let legend = '<div class="chart-legend">';
+  topicEntries.forEach(([topic], idx) => {
+    const color = palette[idx % palette.length];
+    legend += `<div class="chart-legend-item"><div class="legend-swatch" style="background:${color}"></div>${escapeHtml(topic)}</div>`;
+  });
+  legend += '</div>';
+  el.innerHTML = svg + legend;
+}
+
+function renderProfileSkillsGrid(skills) {
+  const el = document.getElementById('profileSkillsGrid');
+  if (!skills || skills.length === 0) {
+    el.innerHTML = '<div style="color: var(--text-muted); font-size: 12px;">No skill data yet.</div>';
+    return;
+  }
+  const sorted = [...skills].sort((a, b) => b.score - a.score);
+  el.innerHTML = sorted.map(s => {
+    const level = s.score < 3 ? 'low' : s.score < 6 ? 'mid' : s.score < 8 ? 'good' : 'high';
+    return `<div class="profile-skill-row">
+      <span class="skill-name" title="${escapeHtml(s.topic)}">${escapeHtml(s.topic)}</span>
+      <div class="bar-track"><div class="bar-fill ${level}" style="width: ${s.score * 10}%"></div></div>
+      <span class="skill-score">${s.score.toFixed(1)}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderTimeline(events) {
+  const el = document.getElementById('profileTimeline');
+  if (!events || events.length === 0) {
+    el.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 12px;">No events yet.</div>';
+    return;
+  }
+  const shown = events.slice(0, 15);
+  el.innerHTML = shown.map(ev => {
+    const badgeClass = ev.type === 'error' ? 'error' : ev.type === 'milestone' ? 'milestone' : 'insight';
+    const badgeLabel = ev.type === 'error' ? (ev.errorType || 'error')
+      : ev.type === 'milestone' ? 'completed'
+      : ev.trigger === 'complete' ? 'mastery' : 'analysis';
+    const chLabel = ev.chapter ? ev.chapter.replace(/^\d+-/, '') : '';
+    const exLabel = ev.exercise ? ev.exercise.replace('exercise-', 'Ex ') : '';
+    const context = [chLabel, exLabel].filter(Boolean).join(' / ');
+    return `<div class="timeline-event type-${ev.type}">
+      <div class="te-header">
+        <span class="te-badge ${badgeClass}">${badgeLabel}</span>
+        <span class="te-time">${formatTimelineTime(ev.time)}</span>
+      </div>
+      ${context ? `<div class="te-context">${escapeHtml(context)}</div>` : ''}
+      <div class="te-title">${escapeHtml(ev.title)}</div>
+      ${ev.detail ? `<div class="te-detail">${escapeHtml(ev.detail)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function init() {
+  const [config, chaptersData] = await Promise.all([
+    api('GET', '/api/config'),
+    api('GET', '/api/chapters'),
+  ]);
+
+  document.getElementById('langBadge').textContent = config.languageDisplayName;
+  document.title = `${config.languageDisplayName} Learning Profile`;
+  chapters = chaptersData || [];
+
+  const [timeline, skills, progressData, skillHistory] = await Promise.all([
+    api('GET', '/api/profile/timeline'),
+    api('GET', '/api/profile/skills'),
+    api('GET', '/api/progress'),
+    api('GET', '/api/profile/skill-history'),
+  ]);
+
+  document.getElementById('loadingIndicator').style.display = 'none';
+  document.getElementById('profileHeading').style.display = '';
+  document.getElementById('sectionTimeline').style.display = '';
+  document.getElementById('sectionSkillGrowth').style.display = '';
+  document.getElementById('sectionSkills').style.display = '';
+  document.getElementById('sectionChapters').style.display = '';
+  document.getElementById('sectionActivity').style.display = '';
+
+  renderHeroCards(timeline.stats, progressData);
+  renderCompletionTimeline(progressData, timeline.events);
+  renderSkillGrowthChart(skillHistory);
+  renderProfileSkillsGrid(skills);
+  renderChapterProgressCards(progressData);
+  renderTimeline(timeline.events);
+}
+
+init();
+</script>
+</body>
+</html>

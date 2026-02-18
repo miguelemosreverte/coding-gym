@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Programming Exercises</title>
+<style>
+:root {
+  --bg-primary: #1e1e2e;
+  --bg-secondary: #181825;
+  --bg-tertiary: #313244;
+  --bg-surface: #262637;
+  --text-primary: #cdd6f4;
+  --text-secondary: #a6adc8;
+  --text-muted: #6c7086;
+  --accent: #89b4fa;
+  --accent-hover: #74c7ec;
+  --green: #a6e3a1;
+  --yellow: #f9e2af;
+  --red: #f38ba8;
+  --peach: #fab387;
+  --border: #45475a;
+  --radius: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+/* ─── Top Bar ─────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  height: 44px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.topbar h1 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-create {
+  background: var(--accent);
+  color: var(--bg-primary);
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-create:hover {
+  background: var(--accent-hover);
+}
+
+/* ─── Content ─────────────────────────────────────────── */
+.content {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+/* ─── Empty State ─────────────────────────────────────── */
+.empty-state {
+  text-align: center;
+  padding: 80px 20px;
+}
+
+.empty-state .icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.empty-state h2 {
+  font-size: 18px;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.empty-state p {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 24px;
+  max-width: 400px;
+  margin-left: auto;
+  margin-right: auto;
+  line-height: 1.5;
+}
+
+.empty-state .btn-create-large {
+  background: var(--accent);
+  color: var(--bg-primary);
+  border: none;
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.empty-state .btn-create-large:hover {
+  background: var(--accent-hover);
+}
+
+/* ─── Book Grid ───────────────────────────────────────── */
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.book-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  transition: all 0.15s;
+  position: relative;
+}
+
+.book-card:hover {
+  border-color: var(--accent);
+}
+
+.book-card .book-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.book-card .book-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.book-card .book-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  margin-bottom: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.book-card .book-lang {
+  font-size: 10px;
+  color: var(--accent);
+  background: rgba(137,180,250,0.1);
+  padding: 2px 8px;
+  border-radius: 4px;
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+/* Progress bar */
+.progress-track {
+  height: 6px;
+  background: var(--bg-tertiary);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 3px;
+  transition: width 0.6s ease;
+}
+
+.progress-fill.partial { background: var(--accent); }
+.progress-fill.complete { background: var(--green); }
+
+.book-card .book-stats {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.book-card .book-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.book-card .btn-resume {
+  flex: 1;
+  background: var(--accent);
+  color: var(--bg-primary);
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.book-card .btn-resume:hover {
+  background: var(--accent-hover);
+}
+
+.book-card .btn-profile {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.book-card .btn-profile:hover {
+  background: var(--border);
+  color: var(--text-primary);
+}
+
+.book-card .btn-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  opacity: 0;
+  transition: all 0.15s;
+}
+
+.book-card:hover .btn-delete {
+  opacity: 1;
+}
+
+.book-card .btn-delete:hover {
+  color: var(--red);
+  background: rgba(243,139,168,0.1);
+}
+
+/* ─── Create Modal ────────────────────────────────────── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 200;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  width: 480px;
+  max-width: 90vw;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.modal h2 {
+  font-size: 16px;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+}
+
+.modal label {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.modal textarea, .modal input {
+  width: 100%;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  resize: vertical;
+}
+
+.modal textarea:focus, .modal input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.modal textarea {
+  min-height: 80px;
+}
+
+.modal .modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.modal .btn-cancel {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.modal .btn-cancel:hover {
+  background: var(--border);
+}
+
+.modal .btn-submit {
+  background: var(--accent);
+  color: var(--bg-primary);
+  border: none;
+  padding: 8px 20px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modal .btn-submit:hover {
+  background: var(--accent-hover);
+}
+
+.modal .btn-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Progress indicator in modal */
+.create-progress {
+  display: none;
+  margin-top: 16px;
+}
+
+.create-progress.active {
+  display: block;
+}
+
+.create-progress .progress-stage {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.create-progress .progress-track {
+  height: 8px;
+  margin-bottom: 0;
+}
+
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Programming Exercises</h1>
+  <div class="topbar-right">
+    <button class="btn-create" onclick="openCreateModal()">+ New Book</button>
+  </div>
+</div>
+
+<div class="content">
+  <div class="loading" id="loadingIndicator">Loading books...</div>
+  <div id="bookContainer"></div>
+</div>
+
+<!-- Create Book Modal -->
+<div class="modal-overlay" id="createModal">
+  <div class="modal">
+    <h2>Create a New Book</h2>
+    <label>What do you want to learn?</label>
+    <textarea id="createDesc" placeholder="e.g., I want to learn Python data structures and algorithms..."></textarea>
+    <label>Title (optional)</label>
+    <input type="text" id="createTitle" placeholder="Auto-generated if empty">
+    <label>Icon (optional)</label>
+    <input type="text" id="createIcon" placeholder="e.g., a single emoji" maxlength="4">
+
+    <div class="create-progress" id="createProgress">
+      <div class="progress-stage" id="createStage">Preparing...</div>
+      <div class="progress-track">
+        <div class="progress-fill partial" id="createProgressFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="modal-actions" id="createActions">
+      <button class="btn-cancel" onclick="closeCreateModal()">Cancel</button>
+      <button class="btn-submit" id="btnCreate" onclick="createBook()">Create</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let books = [];
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+async function loadBooks() {
+  try {
+    const res = await fetch('/api/books');
+    books = await res.json();
+  } catch (e) {
+    books = [];
+  }
+  render();
+}
+
+function render() {
+  const container = document.getElementById('bookContainer');
+  document.getElementById('loadingIndicator').style.display = 'none';
+
+  if (books.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="icon">&#128218;</div>
+        <h2>Welcome to Programming Exercises</h2>
+        <p>Create your first book to start learning. Describe what you want to learn, and an AI-powered curriculum will be generated for you.</p>
+        <button class="btn-create-large" onclick="openCreateModal()">Create Your First Book</button>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `<div class="book-grid">${books.map(renderBookCard).join('')}</div>`;
+}
+
+function renderBookCard(book) {
+  const stats = book.stats || {};
+  const pct = stats.progressPercent || 0;
+  const completed = stats.completedExercises || 0;
+  const total = stats.totalExercises || 0;
+  const chapters = stats.totalChapters || 0;
+  const fillClass = pct >= 100 ? 'complete' : 'partial';
+
+  const resume = book.resumePoint;
+  let resumeUrl = `index.html?book=${encodeURIComponent(book.slug)}`;
+  if (resume) {
+    resumeUrl += `#${resume.chapter}/${resume.exerciseIndex}`;
+  }
+
+  const btnLabel = completed === 0 ? 'Start' : (pct >= 100 ? 'Review' : 'Resume');
+
+  return `
+    <div class="book-card">
+      <button class="btn-delete" onclick="deleteBook('${escapeHtml(book.slug)}')" title="Delete book">&#10005;</button>
+      <div class="book-icon">${book.icon || '&#128214;'}</div>
+      <div class="book-title">${escapeHtml(book.title)}</div>
+      <div class="book-desc">${escapeHtml(book.description)}</div>
+      <div class="book-lang">${escapeHtml(book.languageDisplayName || book.language)}</div>
+      <div class="progress-track">
+        <div class="progress-fill ${fillClass}" style="width: ${pct}%"></div>
+      </div>
+      <div class="book-stats">${completed}/${total} exercises · ${chapters} chapters · ${pct}%</div>
+      <div class="book-actions">
+        <a class="btn-resume" href="${resumeUrl}">${btnLabel}</a>
+        <a class="btn-profile" href="profile.html?book=${encodeURIComponent(book.slug)}">Profile</a>
+      </div>
+    </div>
+  `;
+}
+
+function openCreateModal() {
+  document.getElementById('createModal').classList.add('active');
+  document.getElementById('createDesc').focus();
+}
+
+function closeCreateModal() {
+  document.getElementById('createModal').classList.remove('active');
+  document.getElementById('createProgress').classList.remove('active');
+  document.getElementById('createActions').style.display = '';
+  document.getElementById('btnCreate').disabled = false;
+  document.getElementById('createDesc').value = '';
+  document.getElementById('createTitle').value = '';
+  document.getElementById('createIcon').value = '';
+}
+
+async function createBook() {
+  const desc = document.getElementById('createDesc').value.trim();
+  if (!desc) return;
+
+  const title = document.getElementById('createTitle').value.trim();
+  const icon = document.getElementById('createIcon').value.trim();
+
+  document.getElementById('btnCreate').disabled = true;
+  document.getElementById('createProgress').classList.add('active');
+  document.getElementById('createStage').textContent = 'Starting...';
+  document.getElementById('createProgressFill').style.width = '5%';
+
+  try {
+    const response = await fetch('/api/books', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: desc, title, icon }),
+    });
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        // Process any remaining data in buffer
+        buffer += decoder.decode();
+      } else {
+        buffer += decoder.decode(value, { stream: true });
+      }
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const evt = JSON.parse(line.slice(6));
+          if (evt.stage) {
+            document.getElementById('createStage').textContent = evt.stage;
+          }
+          if (evt.progress !== undefined) {
+            document.getElementById('createProgressFill').style.width = evt.progress + '%';
+          }
+          if (evt.error) {
+            document.getElementById('createStage').textContent = 'Error: ' + evt.error;
+            document.getElementById('btnCreate').disabled = false;
+            return;
+          }
+          if (evt.progress === 100 && evt.book) {
+            // Done - reload books
+            closeCreateModal();
+            await loadBooks();
+            return;
+          }
+        } catch (e) {
+          // ignore parse errors for partial lines
+        }
+      }
+
+      if (done) break;
+    }
+
+    // Stream ended without a completion event — reload anyway
+    closeCreateModal();
+    await loadBooks();
+  } catch (e) {
+    document.getElementById('createStage').textContent = 'Error: ' + e.message;
+    document.getElementById('btnCreate').disabled = false;
+  }
+}
+
+async function deleteBook(slug) {
+  if (!confirm(`Delete "${slug}" and all its data? This cannot be undone.`)) return;
+
+  try {
+    await fetch(`/api/books/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+    await loadBooks();
+  } catch (e) {
+    alert('Failed to delete: ' + e.message);
+  }
+}
+
+// Handle Escape key for modal
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeCreateModal();
+});
+
+// Click outside modal to close
+document.getElementById('createModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeCreateModal();
+});
+
+loadBooks();
+</script>
+</body>
+</html>

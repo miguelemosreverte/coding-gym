@@ -1,0 +1,2996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Programming Exercises IDE</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/editor/editor.main.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+:root {
+  --bg-primary: #1e1e2e;
+  --bg-secondary: #181825;
+  --bg-tertiary: #313244;
+  --bg-surface: #262637;
+  --text-primary: #cdd6f4;
+  --text-secondary: #a6adc8;
+  --text-muted: #6c7086;
+  --accent: #89b4fa;
+  --accent-hover: #74c7ec;
+  --green: #a6e3a1;
+  --yellow: #f9e2af;
+  --red: #f38ba8;
+  --peach: #fab387;
+  --border: #45475a;
+  --radius: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ─── Top Bar ─────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  height: 44px;
+}
+
+.topbar h1 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.topbar .lang-badge {
+  background: var(--bg-tertiary);
+  color: var(--accent);
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.topbar-left, .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-family: inherit;
+  transition: all 0.15s;
+  line-height: 1;
+}
+
+.topbar-btn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+/* ─── Main Layout ─────────────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-w, 240px) 6px 1fr 6px var(--instructions-w, 340px);
+  height: calc(100vh - 44px);
+}
+
+/* ─── Draggable Dividers ──────────────────────────────── */
+.divider {
+  background: var(--bg-secondary);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  cursor: col-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  position: relative;
+  z-index: 10;
+}
+
+.divider:hover {
+  background: var(--bg-tertiary);
+}
+
+.divider:active {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+.divider-grip {
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--text-muted);
+  opacity: 0.5;
+}
+
+.divider:hover .divider-grip {
+  opacity: 1;
+  background: var(--accent);
+}
+
+/* Collapsed state — show chevron instead of grip */
+.divider.collapsed-left,
+.divider.collapsed-right {
+  cursor: pointer;
+}
+
+.divider.collapsed-left .divider-grip,
+.divider.collapsed-right .divider-grip {
+  width: auto;
+  height: auto;
+  background: none;
+  font-size: 10px;
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.divider.collapsed-left .divider-grip::after { content: '›'; }
+.divider.collapsed-right .divider-grip::after { content: '‹'; }
+
+/* Panel collapse styles */
+.sidebar.panel-collapsed {
+  overflow: hidden;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+}
+
+.ai-panel.panel-collapsed {
+  overflow: hidden;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+}
+
+/* ─── Sidebar ─────────────────────────────────────────── */
+.sidebar {
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-header {
+  padding: 12px 16px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.chapter-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px;
+}
+
+.chapter-item {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  margin-bottom: 2px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.15s;
+}
+
+.chapter-item:hover { background: var(--bg-tertiary); }
+.chapter-item.active { background: var(--bg-tertiary); color: var(--accent); }
+
+.chapter-item .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.chapter-item .status-dot.none { background: var(--text-muted); }
+.chapter-item .status-dot.partial { background: var(--yellow); }
+.chapter-item .status-dot.complete { background: var(--green); }
+
+.chapter-item .ch-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter-item .ch-count {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.progress-summary {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.btn-new-chapter {
+  width: 100%;
+  padding: 8px;
+  background: var(--bg-tertiary);
+  color: var(--accent);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  transition: all 0.15s;
+}
+
+.btn-new-chapter:hover {
+  background: var(--bg-surface);
+  border-color: var(--accent);
+}
+
+/* ─── Main Content ────────────────────────────────────── */
+.main-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Chapter/Exercise description */
+.content-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.content-header h2 {
+  font-size: 16px;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+
+.exercise-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.exercise-tab {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  cursor: pointer;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: none;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+
+.exercise-tab:hover { color: var(--text-primary); }
+.exercise-tab.active { background: var(--accent); color: var(--bg-primary); }
+.exercise-tab.completed { border: 1px solid var(--green); }
+
+.exercise-description {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.exercise-description code {
+  background: var(--bg-tertiary);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.exercise-description pre {
+  background: var(--bg-secondary);
+  padding: 12px;
+  border-radius: var(--radius);
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.exercise-description pre code {
+  background: none;
+  padding: 0;
+}
+
+.exercise-description strong { color: var(--text-primary); }
+.exercise-description ul, .exercise-description ol { padding-left: 20px; }
+
+/* Editor */
+.editor-container {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+#editor {
+  width: 100%;
+  height: 100%;
+}
+
+/* Action bar */
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 6px 16px;
+  border-radius: var(--radius);
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.15s;
+}
+
+.btn-run { background: var(--green); color: var(--bg-primary); }
+.btn-run:hover { opacity: 0.85; }
+.btn-save { background: var(--bg-tertiary); color: var(--text-primary); }
+.btn-save:hover { background: var(--border); }
+
+.action-bar .spacer { flex: 1; }
+.action-bar .status-text { font-size: 11px; color: var(--text-muted); }
+
+/* Output panel */
+.output-panel {
+  height: var(--output-h, 0px);
+  background: var(--bg-secondary);
+  overflow-y: auto;
+  padding: 0 16px;
+  font-size: 13px;
+  min-height: 0;
+}
+
+.output-panel.output-expanded {
+  padding: 12px 16px;
+}
+
+.output-panel pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  color: var(--text-secondary);
+}
+
+.output-panel .error { color: var(--red); }
+.output-panel .success { color: var(--green); }
+
+/* Horizontal divider between editor and output */
+.divider-h {
+  height: 6px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  cursor: row-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+.divider-h:hover {
+  background: var(--bg-tertiary);
+}
+
+.divider-h:active {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+.divider-h-grip {
+  width: 20px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-muted);
+  opacity: 0.5;
+}
+
+.divider-h:hover .divider-h-grip {
+  opacity: 1;
+  background: var(--accent);
+}
+
+/* ─── AI Panel ────────────────────────────────────────── */
+.ai-panel {
+  background: var(--bg-secondary);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ─── Instructions Panel ─────────────────────────────── */
+.instructions-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.instructions-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instructions-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.btn-send {
+  padding: 8px 14px;
+  background: var(--accent);
+  color: var(--bg-primary);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  transition: opacity 0.15s;
+  align-self: flex-end;
+}
+
+.btn-send:hover { opacity: 0.85; }
+.btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ─── Welcome Screen ──────────────────────────────────── */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 40px;
+}
+
+.welcome h2 { color: var(--accent); margin-bottom: 12px; font-size: 20px; }
+.welcome p { font-size: 13px; line-height: 1.6; max-width: 400px; }
+
+/* ─── Modal ───────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  width: 400px;
+  max-width: 90%;
+}
+
+.modal h3 { margin-bottom: 16px; color: var(--accent); font-size: 16px; }
+
+.modal label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+  margin-top: 12px;
+}
+
+.modal input, .modal select {
+  width: 100%;
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.modal input:focus, .modal select:focus { border-color: var(--accent); }
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.btn-cancel {
+  padding: 8px 16px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.btn-generate {
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--bg-primary);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ─── Loading / Spinner ───────────────────────────────── */
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--text-muted);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-tertiary); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border); }
+
+
+.skill-bar-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skill-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.skill-bar .skill-name {
+  font-size: 11px;
+  color: var(--text-secondary);
+  width: 90px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-bar .bar-track {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.skill-bar .bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.skill-bar .bar-fill.level-low { background: var(--red); }
+.skill-bar .bar-fill.level-mid { background: var(--yellow); }
+.skill-bar .bar-fill.level-good { background: var(--green); }
+.skill-bar .bar-fill.level-high { background: var(--accent); }
+
+.skill-bar .skill-score {
+  font-size: 11px;
+  color: var(--text-muted);
+  width: 28px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.todo-item:hover { background: var(--bg-surface); }
+.todo-item.done { opacity: 0.5; }
+.todo-item.done .todo-text { text-decoration: line-through; }
+
+.todo-item input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.todo-text { flex: 1; color: var(--text-secondary); line-height: 1.4; }
+
+.todo-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.todo-priority {
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.insight-card {
+  padding: 8px 10px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 6px;
+  border-left: 3px solid var(--accent);
+}
+
+.insight-card .insight-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.insight-card .insight-obs { color: var(--text-secondary); }
+
+.insight-card .insight-misc {
+  color: var(--peach);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.insight-card .insight-str {
+  color: var(--green);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.suggestion-card {
+  padding: 8px 10px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.suggestion-info {
+  flex: 1;
+}
+
+.suggestion-info .sugg-topic {
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.suggestion-info .sugg-reason {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.suggestion-info .sugg-diff {
+  font-size: 10px;
+  color: var(--accent);
+  margin-top: 2px;
+}
+
+.btn-gen-sugg {
+  padding: 4px 10px;
+  background: var(--accent);
+  color: var(--bg-primary);
+  border: none;
+  border-radius: 6px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.15s;
+}
+
+.btn-gen-sugg:hover { opacity: 0.85; }
+.btn-gen-sugg:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-gen-sugg.generated { background: var(--green); }
+
+.error-card {
+  padding: 8px 10px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  margin-bottom: 6px;
+  border-left: 3px solid var(--red);
+  font-size: 12px;
+}
+
+.error-card .error-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.error-card .error-type-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(243, 139, 168, 0.2);
+  color: var(--red);
+}
+
+.error-card .error-output {
+  color: var(--red);
+  font-size: 11px;
+  white-space: pre-wrap;
+  max-height: 60px;
+  overflow-y: auto;
+}
+
+.error-card .error-analysis {
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+/* ─── Lamp Gutter Annotations ─────────────────────────── */
+.lamp-gutter {
+  width: 16px !important;
+  height: 16px !important;
+  cursor: pointer;
+  margin-top: 1px;
+  margin-left: 2px;
+  opacity: 0.9;
+  transition: opacity 0.15s, filter 0.15s;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1C5.24 1 3 3.24 3 6c0 1.84 1 3.44 2.5 4.32V11.5a.5.5 0 00.5.5h4a.5.5 0 00.5-.5v-1.18C12 9.44 13 7.84 13 6c0-2.76-2.24-5-5-5z'/%3E%3Cpath d='M6 13h4c0 1.1-.9 2-2 2s-2-.9-2-2z'/%3E%3C/svg%3E") center/14px 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1C5.24 1 3 3.24 3 6c0 1.84 1 3.44 2.5 4.32V11.5a.5.5 0 00.5.5h4a.5.5 0 00.5-.5v-1.18C12 9.44 13 7.84 13 6c0-2.76-2.24-5-5-5z'/%3E%3Cpath d='M6 13h4c0 1.1-.9 2-2 2s-2-.9-2-2z'/%3E%3C/svg%3E") center/14px 14px no-repeat;
+}
+
+.lamp-gutter:hover {
+  opacity: 1;
+  filter: brightness(1.3);
+}
+
+.lamp-error {
+  background-color: #f38ba8;
+}
+
+.lamp-warning {
+  background-color: #fab387;
+}
+
+.lamp-info {
+  background-color: #89b4fa;
+}
+
+.lamp-suggestion {
+  background-color: #a6e3a1;
+}
+
+.lamp-style {
+  background-color: #a6e3a1;
+}
+
+.lamp-optimization {
+  background-color: #89b4fa;
+}
+
+.lamp-line-error { background: rgba(243, 139, 168, 0.08) !important; }
+.lamp-line-warning { background: rgba(250, 179, 135, 0.06) !important; }
+.lamp-line-info { background: rgba(137, 180, 250, 0.05) !important; }
+.lamp-line-suggestion { background: rgba(166, 227, 161, 0.05) !important; }
+.lamp-line-style { background: rgba(166, 227, 161, 0.05) !important; }
+.lamp-line-optimization { background: rgba(137, 180, 250, 0.05) !important; }
+
+.lamp-popup {
+  position: absolute;
+  z-index: 100;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  max-width: 380px;
+  min-width: 240px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  pointer-events: auto;
+}
+
+.lamp-popup-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lamp-popup-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bg-primary);
+  flex-shrink: 0;
+}
+
+.lamp-popup-badge.badge-error { background: var(--red); }
+.lamp-popup-badge.badge-warning { background: var(--peach); }
+.lamp-popup-badge.badge-info { background: var(--accent); }
+.lamp-popup-badge.badge-suggestion { background: var(--green); }
+.lamp-popup-badge.badge-style { background: var(--green); }
+.lamp-popup-badge.badge-optimization { background: var(--accent); }
+
+.lamp-popup-type {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.lamp-popup-type.type-error { color: var(--red); }
+.lamp-popup-type.type-warning { color: var(--peach); }
+.lamp-popup-type.type-info { color: var(--accent); }
+.lamp-popup-type.type-suggestion { color: var(--green); }
+.lamp-popup-type.type-style { color: var(--green); }
+.lamp-popup-type.type-optimization { color: var(--accent); }
+
+.lamp-popup-close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.lamp-popup-close:hover { color: var(--text-primary); }
+
+.lamp-popup-message {
+  color: var(--text-secondary);
+  word-wrap: break-word;
+}
+
+.lamp-popup-message p { margin: 0 0 6px; }
+.lamp-popup-message p:last-child { margin-bottom: 0; }
+
+.lamp-popup-message pre {
+  background: var(--bg-primary);
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin: 6px 0 0;
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lamp-popup-message code {
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+  font-size: 12px;
+}
+
+.lamp-popup-message p code {
+  background: var(--bg-tertiary);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.lamp-popup-message pre code {
+  background: none;
+  padding: 0;
+}
+
+.lamp-popup-line {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+/* ─── Analysis Feedback ───────────────────────────────── */
+.analysis-feedback {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.analysis-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+
+.analysis-result {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.analysis-result .feedback-header {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.analysis-result .feedback-header.fb-success { color: var(--green); }
+.analysis-result .feedback-header.fb-error { color: var(--red); }
+.analysis-result .feedback-header.fb-warning { color: var(--peach); }
+.analysis-result .feedback-header.fb-info { color: var(--accent); }
+
+.analysis-result .feedback-body {
+  color: var(--text-secondary);
+  padding: 6px 10px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  margin-top: 4px;
+}
+
+.analysis-result .feedback-body code {
+  background: var(--bg-surface);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.analysis-result .feedback-body pre {
+  background: var(--bg-primary);
+  padding: 8px;
+  border-radius: 6px;
+  margin: 6px 0 0;
+  overflow-x: auto;
+}
+
+.analysis-result .feedback-body pre code {
+  background: none;
+  padding: 0;
+}
+
+/* ─── Confetti Canvas ─────────────────────────────────── */
+#confettiCanvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2000;
+}
+
+/* ─── Output Verification ─────────────────────────────── */
+.output-match {
+  color: var(--green);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.output-mismatch {
+  color: var(--red);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.output-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.output-compare-col {
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  min-width: 0;
+  overflow: auto;
+}
+
+.output-compare-col.yours {
+  border-left: 3px solid var(--yellow);
+}
+
+.output-compare-col.expected {
+  border-left: 3px solid var(--green);
+}
+
+.output-compare-col .compare-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.output-compare-col pre {
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+/* ─── Success Modal ──────────────────────────────────── */
+.success-modal {
+  width: 620px;
+  max-width: 92%;
+}
+
+.success-modal h3 {
+  color: var(--green);
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.success-modal .success-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.success-analysis {
+  margin-bottom: 12px;
+  background: var(--bg-primary);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.verdict-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.verdict-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+  color: var(--bg-primary);
+}
+.verdict-badge.v-green { background: var(--green); }
+.verdict-badge.v-yellow { background: var(--yellow); color: var(--bg-primary); }
+.verdict-badge.v-red { background: var(--red); }
+.verdict-reason {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.btn-stay-learn {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 12px;
+  transition: background 0.15s;
+}
+.btn-stay-learn:hover {
+  background: var(--bg-surface);
+}
+.teaching-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.teaching-hint .hint-lamp {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.teaching-hint .hint-lamp.green { background: #a6e3a1; }
+.teaching-hint .hint-lamp.blue { background: #89b4fa; }
+.success-chat-area {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--bg-primary);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.success-chat-area .chat-msg {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: 6px;
+  max-width: 95%;
+}
+
+.success-chat-area .chat-msg.user {
+  background: var(--bg-tertiary);
+  align-self: flex-end;
+}
+
+.success-chat-area .chat-msg.assistant {
+  background: var(--bg-surface);
+  align-self: flex-start;
+}
+
+.success-chat-area .chat-msg.assistant code {
+  background: var(--bg-tertiary);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.success-chat-area .chat-msg.assistant pre {
+  background: var(--bg-secondary);
+  padding: 8px;
+  border-radius: 6px;
+  margin: 6px 0;
+  overflow-x: auto;
+}
+
+.success-chat-area .chat-msg.assistant pre code {
+  background: none;
+  padding: 0;
+}
+
+.success-input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.success-input-row input {
+  flex: 1;
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.success-input-row input:focus { border-color: var(--accent); }
+
+.success-input-row .btn-send {
+  padding: 8px 14px;
+}
+
+.success-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn-next-exercise {
+  padding: 8px 16px;
+  background: var(--green);
+  color: var(--bg-primary);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  transition: opacity 0.15s;
+}
+
+.btn-next-exercise:hover { opacity: 0.85; }
+
+/* ─── Generation Progress Bar ─────────────────────────── */
+.generate-progress {
+  padding: 8px 0 4px;
+}
+
+.progress-stage {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.progress-track {
+  height: 6px;
+  background: var(--bg-tertiary);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--green));
+  border-radius: 3px;
+  transition: width 0.6s ease;
+  width: 0%;
+}
+
+.profile-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 16px 8px;
+}
+
+.profile-summary-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.summary-stat {
+  flex: 1;
+  min-width: 70px;
+  padding: 8px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.summary-stat .stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.summary-stat .stat-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="/" class="topbar-btn" title="All Books" style="font-size: 12px; text-decoration: none;">&#9664; Books</a>
+    <h1>Programming Exercises IDE</h1>
+  </div>
+  <div class="topbar-right">
+    <button class="topbar-btn" id="btnNewChapter" onclick="showGenerateModal()" title="Generate new chapter" style="color: var(--green); font-size: 12px;">+ New Chapter</button>
+    <button class="topbar-btn" id="btnProfile" onclick="openProfile()" title="Learning Profile">&#128100;</button>
+    <span class="lang-badge" id="langBadge">Go</span>
+  </div>
+</div>
+
+<!-- Main Layout -->
+<div class="layout" id="layout">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">Chapters</div>
+    <div class="chapter-list" id="chapterList"></div>
+    <div class="sidebar-footer">
+      <div class="progress-summary" id="progressSummary">No chapters yet</div>
+      <button class="btn-new-chapter" onclick="showGenerateModal()">+ New Chapter</button>
+    </div>
+  </div>
+
+  <!-- Left Divider -->
+  <div class="divider" id="dividerLeft" data-side="left">
+    <div class="divider-grip"></div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content" id="mainContent">
+    <div class="welcome" id="welcomeScreen">
+      <h2>Welcome</h2>
+      <p>Select a chapter from the sidebar or generate a new one to get started. Write code, run it, and get guided help from Claude AI.</p>
+      <p style="margin-top: 12px; font-size: 12px;">Press <strong>Ctrl+Enter</strong> to run code</p>
+    </div>
+
+    <div id="exerciseView" style="display: none; flex-direction: column; flex: 1; overflow: hidden;">
+      <div class="content-header" id="contentHeader">
+        <h2 id="chapterTitle"></h2>
+        <div class="exercise-tabs" id="exerciseTabs"></div>
+      </div>
+
+      <div class="editor-container">
+        <div id="editor"></div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn btn-run" onclick="runCode()">&#9654; Run</button>
+        <button class="btn btn-save" onclick="saveCode()">Save</button>
+        <span class="spacer"></span>
+        <span class="status-text" id="statusText">Ctrl+Enter to run</span>
+      </div>
+
+      <div class="divider-h" id="dividerOutput">
+        <div class="divider-h-grip"></div>
+      </div>
+
+      <div class="output-panel" id="outputPanel">
+        <pre id="outputContent">Output will appear here...</pre>
+        <div class="analysis-feedback" id="analysisFeedback" style="display: none;">
+          <div class="analysis-loading" id="analysisLoading">
+            <span class="spinner"></span>
+            <span>Claude is reviewing your code...</span>
+          </div>
+          <div class="analysis-result" id="analysisResult"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Divider -->
+  <div class="divider" id="dividerRight" data-side="right">
+    <div class="divider-grip"></div>
+  </div>
+
+  <!-- Instructions Panel -->
+  <div class="ai-panel" id="instructionsPanel">
+    <div class="instructions-header">
+      <span class="instructions-title" id="instructionsTitle">Instructions</span>
+    </div>
+    <div class="instructions-body" id="instructionsBody">
+      <div class="exercise-description" id="instructionsDesc">
+        Select an exercise to see its instructions.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Success Modal -->
+<div class="modal-overlay" id="successModal" style="display: none;" onclick="hideSuccessModal(event)">
+  <div class="modal success-modal" onclick="event.stopPropagation()">
+    <h3>Congratulations!</h3>
+    <div class="success-subtitle" id="successSubtitle">You completed the exercise</div>
+    <div class="success-analysis" id="successAnalysis" style="display: none;">
+      <div class="verdict-row">
+        <div class="verdict-badge" id="verdictBadge">8/10</div>
+        <div class="verdict-reason" id="verdictReason"></div>
+      </div>
+      <div class="teaching-hint" id="teachingHint" style="display: none;">
+        <span class="hint-lamp green"></span>
+        <span>Claude left feedback in the editor — click the bulbs to learn more</span>
+      </div>
+    </div>
+    <div class="success-chat-area" id="successChatArea">
+      <div class="chat-msg system">Asking Claude for next steps...</div>
+    </div>
+    <div class="success-input-row">
+      <input type="text" id="successChatInput" placeholder="Ask a follow-up question..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendSuccessChatMessage();}">
+      <button class="btn-send" id="btnSuccessSend" onclick="sendSuccessChatMessage()">Send</button>
+    </div>
+    <div class="success-actions">
+      <button class="btn-cancel" onclick="hideSuccessModal()">Close</button>
+      <button class="btn-stay-learn" id="btnStayLearn" onclick="stayAndLearn()" style="display: none;">Review Feedback</button>
+      <button class="btn-next-exercise" onclick="goToNextExercise()">Next Exercise &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generate Chapter Modal (Claude Chat) -->
+<div class="modal-overlay" id="generateModal" style="display: none;" onclick="hideGenerateModal(event)">
+  <div class="modal success-modal" onclick="event.stopPropagation()">
+    <h3 style="color: var(--accent);">What should we learn next?</h3>
+    <div class="success-subtitle" id="generateSubtitle">Chat with Claude to decide your next chapter</div>
+    <div class="success-chat-area" id="generateChatArea">
+      <div class="chat-msg system">Asking Claude for suggestions...</div>
+    </div>
+    <div class="generate-progress" id="generateProgress" style="display: none;">
+      <div class="progress-stage" id="generateStage">Preparing...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="generateProgressFill"></div>
+      </div>
+    </div>
+    <div class="success-input-row" id="generateInputRow">
+      <input type="text" id="generateChatInput" placeholder="Tell Claude what you'd like to learn..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendGenerateChatMessage();}">
+      <button class="btn-send" id="btnGenerateSend" onclick="sendGenerateChatMessage()">Send</button>
+    </div>
+    <div class="success-actions">
+      <button class="btn-cancel" onclick="hideGenerateModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Monaco Editor Loader -->
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/loader.js"></script>
+<script>
+// ─── State ───────────────────────────────────────────────
+let appConfig = {};
+let chapters = [];
+let progressData = {};
+let currentChapter = null;
+let currentExerciseIdx = 0;
+let editor = null;
+let autoSaveTimer = null;
+let suppressAutoSave = false;
+const editorModels = new Map(); // key: "chapter-slug/exercise-N" → Monaco model
+let analysisTimer = null;
+// successChat and generateChat state managed by buildModalChatAPI() below
+
+// Lamp annotation state
+let currentDecorations = [];
+let lampAnnotations = [];
+let activeLampPopup = null;
+let annotationPollTimer = null;
+let pendingCelebration = null; // {exercise, exKey} when output matched but waiting for Claude's pass verdict
+
+
+// ─── Init ────────────────────────────────────────────────
+async function init() {
+  appConfig = await api('GET', '/api/config');
+  document.getElementById('langBadge').textContent = appConfig.languageDisplayName;
+  document.title = `${appConfig.languageDisplayName} Exercises IDE`;
+
+  await loadChapters();
+  await loadProgressData();
+
+  initMonaco();
+
+  // Restore route from URL hash: #chapter-slug/exercise-number
+  const route = parseRoute();
+  if (route.chapter) {
+    // Wait for Monaco to initialize then navigate
+    const waitForEditor = setInterval(() => {
+      if (editor) {
+        clearInterval(waitForEditor);
+        selectChapter(route.chapter).then(() => {
+          if (route.exercise !== null) selectExercise(route.exercise);
+        });
+      }
+    }, 100);
+  } else if (checkAllExercisesCompleted()) {
+    setTimeout(() => showGenerateModal(), 500);
+  }
+
+  initDividers();
+  initOutputDivider();
+}
+
+function parseRoute() {
+  const hash = window.location.hash.replace('#', '');
+  if (!hash) return { chapter: null, exercise: null };
+  const parts = hash.split('/');
+  const chapter = parts[0] || null;
+  const exercise = parts[1] !== undefined ? parseInt(parts[1]) - 1 : null; // 1-indexed in URL, 0-indexed internally
+  return { chapter, exercise: isNaN(exercise) ? null : exercise };
+}
+
+function updateRoute() {
+  if (!currentChapter) return;
+  const ex = currentChapter.exercises ? currentExerciseIdx + 1 : 1; // 1-indexed in URL
+  const hash = `#${currentChapter.slug}/${ex}`;
+  if (window.location.hash !== hash) {
+    history.replaceState(null, '', hash);
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  const route = parseRoute();
+  if (route.chapter && (!currentChapter || currentChapter.slug !== route.chapter)) {
+    selectChapter(route.chapter).then(() => {
+      if (route.exercise !== null) selectExercise(route.exercise);
+    });
+  } else if (route.exercise !== null && route.exercise !== currentExerciseIdx) {
+    selectExercise(route.exercise);
+  }
+});
+
+function checkAllExercisesCompleted() {
+  if (!chapters || chapters.length === 0) return false;
+  let total = 0, completed = 0;
+  for (const ch of chapters) {
+    total += ch.exerciseCount;
+    const cp = progressData[ch.slug];
+    if (cp) {
+      completed += Object.values(cp).filter(e => e.status === 'completed').length;
+    }
+  }
+  return total > 0 && completed >= total;
+}
+
+function initMonaco() {
+  require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs' }});
+  require(['vs/editor/editor.main'], function() {
+    monaco.editor.defineTheme('catppuccin', {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [],
+      colors: {
+        'editor.background': '#1e1e2e',
+        'editor.foreground': '#cdd6f4',
+        'editorCursor.foreground': '#89b4fa',
+        'editor.lineHighlightBackground': '#262637',
+        'editor.selectionBackground': '#45475a',
+        'editorLineNumber.foreground': '#6c7086',
+      }
+    });
+
+    editor = monaco.editor.create(document.getElementById('editor'), {
+      value: appConfig.starterTemplate || '',
+      language: appConfig.monacoLanguageId || 'go',
+      theme: 'catppuccin',
+      fontSize: 14,
+      fontFamily: "'SF Mono', 'Cascadia Code', 'Fira Code', monospace",
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      padding: { top: 12 },
+      lineNumbers: 'on',
+      renderWhitespace: 'selection',
+      bracketPairColorization: { enabled: true },
+      automaticLayout: true,
+      glyphMargin: true,
+    });
+
+    // Ctrl+Enter to run
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runCode());
+
+    // Ctrl+S to save
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveCode());
+
+    // Auto-save on change (only user edits, not programmatic setValue)
+    editor.onDidChangeModelContent(() => {
+      if (suppressAutoSave) return;
+      if (autoSaveTimer) clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => saveCode(true), 2000);
+    });
+
+    // Setup lamp click handler and scroll dismissal
+    setupLampClickHandler();
+  });
+}
+
+// ─── Book Context ────────────────────────────────────────
+const urlParams = new URLSearchParams(window.location.search);
+const bookSlug = urlParams.get('book');
+if (!bookSlug) {
+  window.location.href = '/';
+}
+const API_BASE = `/api/books/${encodeURIComponent(bookSlug)}`;
+
+// ─── API Helper ──────────────────────────────────────────
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const fullPath = path.startsWith('/api/') ? API_BASE + path.replace('/api', '') : path;
+  const res = await fetch(fullPath, opts);
+  return res.json();
+}
+
+// ─── Chapters ────────────────────────────────────────────
+async function loadChapters() {
+  chapters = await api('GET', '/api/chapters');
+  renderChapterList();
+}
+
+function renderChapterList() {
+  const el = document.getElementById('chapterList');
+  if (!chapters || chapters.length === 0) {
+    el.innerHTML = '<div style="padding: 16px; color: var(--text-muted); font-size: 12px; text-align: center;">No chapters yet. Click "+ New Chapter" to generate one.</div>';
+    return;
+  }
+
+  el.innerHTML = chapters.map(ch => {
+    const isActive = currentChapter && currentChapter.slug === ch.slug;
+    const status = getChapterStatus(ch.slug, ch.exerciseCount);
+    return `<div class="chapter-item ${isActive ? 'active' : ''}" onclick="selectChapter('${ch.slug}')">
+      <span class="status-dot ${status}"></span>
+      <span class="ch-title">${ch.title}</span>
+      <span class="ch-count">${ch.exerciseCount}</span>
+    </div>`;
+  }).join('');
+}
+
+function getChapterStatus(slug, exerciseCount) {
+  const cp = progressData[slug];
+  if (!cp) return 'none';
+  const completed = Object.values(cp).filter(e => e.status === 'completed').length;
+  if (completed >= exerciseCount) return 'complete';
+  if (completed > 0) return 'partial';
+  return 'none';
+}
+
+async function selectChapter(slug) {
+  const ch = await api('GET', `/api/chapters/${slug}`);
+  currentChapter = ch;
+  currentExerciseIdx = 0;
+
+  document.getElementById('welcomeScreen').style.display = 'none';
+  document.getElementById('exerciseView').style.display = 'flex';
+  document.getElementById('chapterTitle').textContent = ch.title;
+
+  renderExerciseTabs();
+  selectExercise(0);
+  renderChapterList();
+  updateRoute();
+}
+
+function renderExerciseTabs() {
+  const el = document.getElementById('exerciseTabs');
+  if (!currentChapter || !currentChapter.exercises) {
+    el.innerHTML = '';
+    return;
+  }
+
+  el.innerHTML = currentChapter.exercises.map((ex, i) => {
+    const isActive = i === currentExerciseIdx;
+    const isCompleted = isExerciseCompleted(currentChapter.slug, `exercise-${ex.number}`);
+    return `<button class="exercise-tab ${isActive ? 'active' : ''} ${isCompleted ? 'completed' : ''}"
+      onclick="selectExercise(${i})">Ex ${ex.number}: ${ex.title}</button>`;
+  }).join('');
+}
+
+function isExerciseCompleted(chapterSlug, exerciseKey) {
+  return progressData[chapterSlug]?.[exerciseKey]?.status === 'completed';
+}
+
+function updateNewChapterButton() {
+  const btn = document.getElementById('btnNewChapter');
+  if (!btn) return;
+  // Always visible — user can generate a new chapter at any time
+  btn.style.display = '';
+}
+
+async function selectExercise(idx) {
+  if (!currentChapter || !currentChapter.exercises || idx >= currentChapter.exercises.length) return;
+
+  // Cancel pending auto-save so old code doesn't save to the new exercise key
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+
+  // Clear previous lamps before switching
+  clearLampDecorations();
+  if (annotationPollTimer) {
+    clearInterval(annotationPollTimer);
+    annotationPollTimer = null;
+  }
+
+  currentExerciseIdx = idx;
+  const ex = currentChapter.exercises[idx];
+
+  // Render description in instructions panel
+  document.getElementById('instructionsDesc').innerHTML = marked.parse(ex.content);
+  document.getElementById('instructionsTitle').textContent = ex.title || 'Instructions';
+
+  const exKey = `exercise-${ex.number}`;
+
+  // Load saved solution or use starter code
+  // If saved code is just the default template and real starter code exists, prefer starter code
+  const saved = await api('GET', `/api/solutions/${currentChapter.slug}/${exKey}`);
+  const defaultTemplate = appConfig.starterTemplate || '';
+  const savedIsDefault = saved.code && saved.code.trim() === defaultTemplate.trim();
+  const code = (saved.code && !savedIsDefault) ? saved.code : (ex.starterCode || defaultTemplate);
+  if (editor) {
+    suppressAutoSave = true;
+    // Use per-exercise models to preserve undo history when revisiting
+    const modelKey = `${currentChapter.slug}/${exKey}`;
+    let model = editorModels.get(modelKey);
+    if (model) {
+      // Reuse existing model — preserves undo/redo stack
+      editor.setModel(model);
+    } else {
+      // First visit — create a new model with the saved/starter code
+      const lang = appConfig.monacoLanguageId || 'go';
+      model = monaco.editor.createModel(code, lang);
+      editorModels.set(modelKey, model);
+      editor.setModel(model);
+    }
+    suppressAutoSave = false;
+  }
+
+  renderExerciseTabs();
+
+  // Restore output panel structure if needed
+  const panelEl = document.getElementById('outputPanel');
+  if (!document.getElementById('outputContent')) {
+    panelEl.innerHTML = '<pre id="outputContent">Output will appear here...</pre>' +
+      '<div class="analysis-feedback" id="analysisFeedback" style="display: none;">' +
+      '<div class="analysis-loading" id="analysisLoading"><span class="spinner"></span><span>Claude is reviewing your code...</span></div>' +
+      '<div class="analysis-result" id="analysisResult"></div></div>';
+  } else {
+    document.getElementById('outputContent').textContent = 'Output will appear here...';
+  }
+  hideAnalysisFeedback();
+
+  // Collapse sidebar, split remaining space 50/50 between editor and instructions
+  sidebarCollapsed = true;
+  instructionsCollapsed = false;
+  const available = window.innerWidth - 12; // minus dividers
+  instructionsWidth = Math.round(available * 0.5);
+  updateLayout();
+
+  // Collapse output panel for fresh start
+  collapseOutput();
+
+  // Don't auto-load stale annotations — only show fresh ones from current session runs
+  updateRoute();
+}
+
+// ─── Code Execution ──────────────────────────────────────
+async function runCode() {
+  if (!editor) return;
+  const code = editor.getValue();
+
+  // Clear previous lamps, stop polling, reset pending celebration
+  clearLampDecorations();
+  pendingCelebration = null;
+  if (annotationPollTimer) {
+    clearInterval(annotationPollTimer);
+    annotationPollTimer = null;
+  }
+
+  setStatus('Running...', true);
+
+  // Restore output panel structure if it was replaced by mismatch view
+  const panelEl = document.getElementById('outputPanel');
+  if (!document.getElementById('outputContent')) {
+    panelEl.innerHTML = '<pre id="outputContent">Running...</pre>' +
+      '<div class="analysis-feedback" id="analysisFeedback" style="display: none;">' +
+      '<div class="analysis-loading" id="analysisLoading"><span class="spinner"></span><span>Claude is reviewing your code...</span></div>' +
+      '<div class="analysis-result" id="analysisResult"></div></div>';
+  } else {
+    document.getElementById('outputContent').textContent = 'Running...';
+  }
+  hideAnalysisFeedback();
+
+  const chapter = currentChapter ? currentChapter.slug : '';
+  const ex = currentChapter && currentChapter.exercises
+    ? currentChapter.exercises[currentExerciseIdx] : null;
+  const exercise = ex ? `exercise-${ex.number}` : '';
+
+  try {
+    const result = await api('POST', '/api/run', { code, chapter, exercise });
+
+    // Apply gofmt formatting if the server returned it (as an undoable edit)
+    if (result.formattedCode && editor) {
+      suppressAutoSave = true;
+      const pos = editor.getPosition();
+      const model = editor.getModel();
+      const fullRange = model.getFullModelRange();
+      editor.executeEdits('gofmt', [{
+        range: fullRange,
+        text: result.formattedCode,
+      }]);
+      if (pos) editor.setPosition(pos);
+      suppressAutoSave = false;
+    }
+
+    // Re-get outEl after potential panel rebuild
+    let outEl = document.getElementById('outputContent');
+
+    if (result.exitCode === 0) {
+      const actualOutput = (result.output || '').trim();
+      const expectedOutput = ex ? (ex.expectedOutput || '').trim() : '';
+
+      if (expectedOutput && actualOutput === expectedOutput) {
+        // Match — show green check but wait for Claude's pass verdict before celebrating
+        outEl.className = 'success';
+        outEl.textContent = '\u2705 Output matches expected output!\n\n' + (result.output || '(no output)');
+        setStatus('Tests passed — analyzing approach...', true);
+
+        const alreadyCompleted = isExerciseCompleted(chapter, exercise);
+        if (!alreadyCompleted && ex) {
+          pendingCelebration = { exercise: ex, exKey: exercise };
+        } else if (alreadyCompleted && currentChapter) {
+          const allDone = currentChapter.exercises.every(
+            e => isExerciseCompleted(currentChapter.slug, `exercise-${e.number}`)
+          );
+          if (allDone) {
+            setStatus('Chapter complete!', false);
+            setTimeout(() => showGenerateModal(), 800);
+          }
+        }
+      } else if (expectedOutput && actualOutput !== expectedOutput) {
+        // Mismatch
+        outEl.className = '';
+        panelEl.innerHTML = `<div class="output-mismatch">\u274C Output does not match expected output</div>
+          <div class="output-compare">
+            <div class="output-compare-col yours">
+              <div class="compare-label">Your Output:</div>
+              <pre>${escapeHtml(result.output || '(no output)')}</pre>
+            </div>
+            <div class="output-compare-col expected">
+              <div class="compare-label">Expected:</div>
+              <pre>${escapeHtml(expectedOutput)}</pre>
+            </div>
+          </div>
+          <div class="analysis-feedback" id="analysisFeedback" style="display: none;">
+            <div class="analysis-loading" id="analysisLoading"><span class="spinner"></span><span>Claude is reviewing your code...</span></div>
+            <div class="analysis-result" id="analysisResult"></div>
+          </div>`;
+        setStatus('Output mismatch', false);
+      } else {
+        // No expected output defined — backward compatible
+        outEl.className = 'success';
+        outEl.textContent = result.output || '(no output)';
+        setStatus('Run completed', false);
+      }
+    } else {
+      outEl.className = 'error';
+      outEl.textContent = result.output || result.error || 'Unknown error';
+      setStatus('Run failed', false);
+    }
+
+    expandOutput();
+  } catch (e) {
+    // Even if display logic fails, show what we can
+    console.error('[runCode] display error:', e);
+    const outEl = document.getElementById('outputContent');
+    if (outEl) { outEl.className = 'error'; outEl.textContent = 'Run error: ' + e.message; }
+    expandOutput();
+  } finally {
+    // Always trigger Claude analysis — no matter what happened above
+    alert('DEBUG: finally block reached. chapter=' + JSON.stringify(chapter) + ' exercise=' + JSON.stringify(exercise) + ' fb=' + !!document.getElementById('analysisFeedback'));
+    if (chapter && exercise) {
+      if (analysisTimer) clearTimeout(analysisTimer);
+      showAnalysisLoading();
+      startAnnotationPoll(chapter, exercise);
+    }
+
+    // Auto-increment attempts
+    if (currentChapter && currentChapter.exercises && ex) {
+      const exKey = `exercise-${ex.number}`;
+      api('PUT', `/api/progress/${currentChapter.slug}/${exKey}`, {
+        status: isExerciseCompleted(currentChapter.slug, exKey) ? 'completed' : 'in_progress',
+      }).then(() => loadProgressData()).catch(() => {});
+    }
+  }
+}
+
+// ─── Save / Complete ─────────────────────────────────────
+async function saveCode(silent) {
+  if (!editor || !currentChapter || !currentChapter.exercises) return;
+  const ex = currentChapter.exercises[currentExerciseIdx];
+  const exKey = `exercise-${ex.number}`;
+  const code = editor.getValue();
+
+  await api('PUT', `/api/solutions/${currentChapter.slug}/${exKey}`, { code });
+  if (!silent) setStatus('Saved', false);
+}
+
+// ─── Progress ────────────────────────────────────────────
+async function loadProgressData() {
+  progressData = await api('GET', '/api/progress');
+  updateProgressSummary();
+  updateNewChapterButton();
+}
+
+function updateProgressSummary() {
+  let total = 0, completed = 0;
+  if (chapters) {
+    for (const ch of chapters) {
+      total += ch.exerciseCount;
+      const cp = progressData[ch.slug];
+      if (cp) {
+        completed += Object.values(cp).filter(e => e.status === 'completed').length;
+      }
+    }
+  }
+  document.getElementById('progressSummary').textContent =
+    total > 0 ? `${completed}/${total} exercises completed` : 'No chapters yet';
+}
+
+// ─── Draggable Dividers ──────────────────────────────────
+let sidebarWidth = 240;
+let instructionsWidth = 340;
+let sidebarCollapsed = false;
+let instructionsCollapsed = false;
+const MIN_PANEL_WIDTH = 120;
+const DEFAULT_SIDEBAR_W = 240;
+const DEFAULT_INSTRUCTIONS_W = 340;
+
+// Output panel state
+let outputHeight = 0;
+let outputCollapsed = true;
+const MIN_OUTPUT_HEIGHT = 40;
+const DEFAULT_OUTPUT_H = 150;
+
+function updateLayout() {
+  const layout = document.getElementById('layout');
+  const sw = sidebarCollapsed ? 0 : sidebarWidth;
+  const iw = instructionsCollapsed ? 0 : instructionsWidth;
+  layout.style.setProperty('--sidebar-w', sw + 'px');
+  layout.style.setProperty('--instructions-w', iw + 'px');
+
+  document.querySelector('.sidebar').classList.toggle('panel-collapsed', sidebarCollapsed);
+  document.getElementById('instructionsPanel').classList.toggle('panel-collapsed', instructionsCollapsed);
+
+  document.getElementById('dividerLeft').classList.toggle('collapsed-left', sidebarCollapsed);
+  document.getElementById('dividerRight').classList.toggle('collapsed-right', instructionsCollapsed);
+}
+
+function initDividers() {
+  function startDrag(e, side) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startSidebarW = sidebarWidth;
+    const startInstructionsW = instructionsWidth;
+    const wasSidebarCollapsed = sidebarCollapsed;
+    const wasInstructionsCollapsed = instructionsCollapsed;
+
+    if (side === 'left' && sidebarCollapsed) {
+      sidebarCollapsed = false;
+      sidebarWidth = 0;
+    }
+    if (side === 'right' && instructionsCollapsed) {
+      instructionsCollapsed = false;
+      instructionsWidth = 0;
+    }
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;cursor:col-resize;';
+    document.body.appendChild(overlay);
+
+    function onMove(e) {
+      const dx = e.clientX - startX;
+
+      if (side === 'left') {
+        const newW = (wasSidebarCollapsed ? 0 : startSidebarW) + dx;
+        if (newW < MIN_PANEL_WIDTH) {
+          sidebarWidth = DEFAULT_SIDEBAR_W;
+          sidebarCollapsed = true;
+        } else {
+          sidebarWidth = newW;
+          sidebarCollapsed = false;
+        }
+      } else {
+        const newW = (wasInstructionsCollapsed ? 0 : startInstructionsW) - dx;
+        if (newW < MIN_PANEL_WIDTH) {
+          instructionsWidth = DEFAULT_INSTRUCTIONS_W;
+          instructionsCollapsed = true;
+        } else {
+          instructionsWidth = newW;
+          instructionsCollapsed = false;
+        }
+      }
+
+      updateLayout();
+    }
+
+    function onUp() {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      overlay.remove();
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
+  document.getElementById('dividerLeft').addEventListener('mousedown', (e) => {
+    if (sidebarCollapsed) {
+      sidebarCollapsed = false;
+      updateLayout();
+    } else {
+      startDrag(e, 'left');
+    }
+  });
+
+  document.getElementById('dividerRight').addEventListener('mousedown', (e) => {
+    if (instructionsCollapsed) {
+      instructionsCollapsed = false;
+      updateLayout();
+    } else {
+      startDrag(e, 'right');
+    }
+  });
+}
+
+function updateOutputLayout() {
+  const panel = document.getElementById('outputPanel');
+  const h = outputCollapsed ? 0 : outputHeight;
+  panel.style.setProperty('--output-h', h + 'px');
+  panel.classList.toggle('output-expanded', !outputCollapsed);
+}
+
+function expandOutput(height) {
+  outputHeight = height || DEFAULT_OUTPUT_H;
+  outputCollapsed = false;
+  updateOutputLayout();
+}
+
+function collapseOutput() {
+  outputCollapsed = true;
+  updateOutputLayout();
+}
+
+function initOutputDivider() {
+  const divider = document.getElementById('dividerOutput');
+
+  divider.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = outputCollapsed ? 0 : outputHeight;
+
+    if (outputCollapsed) {
+      outputCollapsed = false;
+      outputHeight = 0;
+    }
+
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;cursor:row-resize;';
+    document.body.appendChild(overlay);
+
+    function onMove(e) {
+      const dy = startY - e.clientY; // dragging up = positive = bigger output
+      const newH = startH + dy;
+      if (newH < MIN_OUTPUT_HEIGHT) {
+        outputHeight = DEFAULT_OUTPUT_H;
+        outputCollapsed = true;
+      } else {
+        outputHeight = Math.min(newH, 400);
+        outputCollapsed = false;
+      }
+      updateOutputLayout();
+    }
+
+    function onUp() {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      overlay.remove();
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+function openProfile() {
+  window.open(`/profile.html?book=${encodeURIComponent(bookSlug)}`, '_blank');
+}
+
+// ─── Chapter Generation (Claude Chat) ────────────────────
+async function showGenerateModal() {
+  generateChat.reset();
+  document.getElementById('generateChatInput').value = '';
+  document.getElementById('generateModal').style.display = 'flex';
+
+  // Conversation history is injected server-side into the system prompt
+  const chapterNames = (chapters || []).map(c => c.title).join(', ');
+  generateChat.setContext(
+    `[System context — do NOT repeat this to the user]\n` +
+    `Completed chapters: ${chapterNames || 'none yet'}.\n` +
+    `The system prompt already contains their full conversation history and skill data.\n\n` +
+    `[Your task]\n` +
+    `Suggest 2-3 specific topics for the next chapter as a numbered menu.\n` +
+    `Each option: topic name + one short reason (under 15 words).\n` +
+    `Keep total response under 400 chars. Be direct, no fluff.\n` +
+    `NEVER argue with the student's choice. If they want a topic, respect it immediately.\n\n` +
+    `REMEMBER: When the student confirms a topic, you MUST output: TOOL_CALL: generate_chapter {"topic":"...","difficulty":"..."}\nDo NOT skip the TOOL_CALL. NEVER just acknowledge — always call the tool.`
+  );
+
+  let generationTriggered = false;
+
+  generateChat.onResponse(async (raw) => {
+    if (generationTriggered) return;
+
+    // Parse TOOL_CALL: generate_chapter {...} from Claude's response
+    const toolMatch = raw.match(/TOOL_CALL:\s*generate_chapter\s*(\{[^}]+\})/);
+    if (toolMatch) {
+      try {
+        const parsed = JSON.parse(toolMatch[1]);
+        if (parsed.topic) {
+          generationTriggered = true;
+          await kickOffGeneration(parsed.topic, parsed.difficulty || 'beginner');
+          return;
+        }
+      } catch (e) {
+        console.error('Failed to parse TOOL_CALL JSON:', e);
+      }
+    }
+  });
+
+  generateChat.render(); // shows spinner
+  generateChat.sendToAPI(''); // Claude starts
+}
+
+async function kickOffGeneration(topic, difficulty) {
+  document.getElementById('generateInputRow').style.display = 'none';
+  document.getElementById('generateProgress').style.display = 'block';
+  updateGenerateProgress('Starting generation...', 5);
+
+  try {
+    await streamGenerateChapter(topic, difficulty);
+  } catch (e) {
+    document.getElementById('generateInputRow').style.display = 'flex';
+    document.getElementById('generateProgress').style.display = 'none';
+    generateChat.history.push({ role: 'assistant', content: `Error: ${e.message}` });
+    generateChat.render();
+  }
+}
+
+function hideGenerateModal(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('generateModal').style.display = 'none';
+}
+
+function sendGenerateChatMessage() {
+  const input = document.getElementById('generateChatInput');
+  const message = input.value.trim();
+  if (!message) return;
+
+  generateChat.history.push({ role: 'user', content: message });
+  persistMessage('generate', 'user', message);
+  input.value = '';
+  generateChat.render();
+  generateChat.sendToAPI(message);
+}
+
+// ─── Streaming Chapter Generation ─────────────────────────
+function updateGenerateProgress(stage, progress) {
+  document.getElementById('generateStage').textContent = stage;
+  document.getElementById('generateProgressFill').style.width = progress + '%';
+}
+
+async function streamGenerateChapter(topic, difficulty) {
+  const response = await fetch(API_BASE + '/chapters/generate-stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topic, difficulty }),
+  });
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let chapter = null;
+  let error = null;
+  let partialChapter = null;
+  let firstExerciseShown = false;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop(); // keep incomplete line in buffer
+
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      try {
+        const data = JSON.parse(line.slice(6));
+        updateGenerateProgress(data.stage, data.progress);
+        if (data.error) error = data.error;
+
+        // Theory + meta arrived — create partial chapter, show in sidebar
+        if (data.meta && data.theory) {
+          partialChapter = {
+            ...data.meta,
+            theoryHtml: data.theory,
+            exercises: [],
+          };
+          // Add to sidebar
+          if (!chapters) chapters = [];
+          chapters.push({ ...data.meta, exerciseCount: 0 });
+          renderChapterList();
+        }
+
+        // Exercise arrived — append to partial chapter
+        if (data.exercise && partialChapter) {
+          partialChapter.exercises.push(data.exercise);
+          // Sort exercises by number to handle out-of-order arrival
+          partialChapter.exercises.sort((a, b) => a.number - b.number);
+
+          // Update sidebar exercise count
+          const sidebarEntry = chapters.find(c => c.slug === partialChapter.slug);
+          if (sidebarEntry) {
+            sidebarEntry.exerciseCount = partialChapter.exercises.length;
+            renderChapterList();
+          }
+
+          // Show exercise 1 immediately — switch to the chapter view
+          if (!firstExerciseShown) {
+            firstExerciseShown = true;
+            currentChapter = partialChapter;
+            currentExerciseIdx = 0;
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('exerciseView').style.display = 'flex';
+            document.getElementById('chapterTitle').textContent = partialChapter.title || topic;
+            renderExerciseTabs();
+            selectExercise(0);
+            // Close the generate modal so user can start coding
+            hideGenerateModal();
+          } else {
+            // Just re-render exercise tabs to show the new tab
+            renderExerciseTabs();
+          }
+        }
+
+        // Final chapter data — reload for consistency
+        if (data.chapter) chapter = data.chapter;
+      } catch (e) {
+        // skip malformed lines
+      }
+    }
+  }
+
+  // Reset UI
+  document.getElementById('generateInputRow').style.display = 'flex';
+  document.getElementById('generateProgress').style.display = 'none';
+
+  if (error && !firstExerciseShown) {
+    generateChat.history.push({ role: 'assistant', content: `Generation failed: ${error}` });
+    generateChat.render();
+    return;
+  }
+
+  if (chapter) {
+    // Reload from server for full consistency
+    await loadChapters();
+    await loadProgressData();
+    if (!firstExerciseShown) {
+      hideGenerateModal();
+    }
+    // Select the chapter — sets up exercise view, sidebar, title, etc.
+    if (chapter.slug) {
+      await selectChapter(chapter.slug);
+    }
+  }
+}
+
+
+
+// ─── Lamp Annotations ────────────────────────────────────
+
+function getLampClass(type, level) {
+  if (type === 'style') return 'lamp-style';
+  if (type === 'optimization') return 'lamp-optimization';
+  if (type === 'error' || level >= 8) return 'lamp-error';
+  if (type === 'warning' || level >= 4) return 'lamp-warning';
+  if (type === 'info' || level >= 2) return 'lamp-info';
+  return 'lamp-suggestion';
+}
+
+function getLineClass(type, level) {
+  if (type === 'style') return 'lamp-line-style';
+  if (type === 'optimization') return 'lamp-line-optimization';
+  if (type === 'error' || level >= 8) return 'lamp-line-error';
+  if (type === 'warning' || level >= 4) return 'lamp-line-warning';
+  if (type === 'info' || level >= 2) return 'lamp-line-info';
+  return 'lamp-line-suggestion';
+}
+
+function getBadgeClass(type, level) {
+  if (type === 'style') return 'badge-style';
+  if (type === 'optimization') return 'badge-optimization';
+  if (type === 'error' || level >= 8) return 'badge-error';
+  if (type === 'warning' || level >= 4) return 'badge-warning';
+  if (type === 'info' || level >= 2) return 'badge-info';
+  return 'badge-suggestion';
+}
+
+function getTypeClass(type, level) {
+  if (type === 'style') return 'type-style';
+  if (type === 'optimization') return 'type-optimization';
+  if (type === 'error' || level >= 8) return 'type-error';
+  if (type === 'warning' || level >= 4) return 'type-warning';
+  if (type === 'info' || level >= 2) return 'type-info';
+  return 'type-suggestion';
+}
+
+function getTypeLabel(type, level) {
+  if (type === 'style') return 'Style';
+  if (type === 'optimization') return 'Optimize';
+  if (type === 'error' || level >= 8) return 'Error';
+  if (type === 'warning' || level >= 4) return 'Warning';
+  if (type === 'info' || level >= 2) return 'Info';
+  return 'Suggestion';
+}
+
+function applyLampDecorations(annotations) {
+  if (!editor) return;
+
+  lampAnnotations = annotations;
+
+  // Deduplicate by line — highest severity wins
+  const byLine = {};
+  for (const ann of lampAnnotations) {
+    if (!byLine[ann.line] || ann.level > byLine[ann.line].level) {
+      byLine[ann.line] = ann;
+    }
+    // Store all annotations per line for popup
+    if (!byLine[ann.line]._all) byLine[ann.line]._all = [];
+    if (byLine[ann.line] !== ann) {
+      // Re-add after dedup
+    }
+  }
+
+  // Collect all annotations per line
+  const allByLine = {};
+  for (const ann of lampAnnotations) {
+    if (!allByLine[ann.line]) allByLine[ann.line] = [];
+    allByLine[ann.line].push(ann);
+  }
+
+  const decorations = [];
+  for (const [lineStr, ann] of Object.entries(byLine)) {
+    const line = parseInt(lineStr);
+    const lampClass = getLampClass(ann.type, ann.level);
+    const lineClass = getLineClass(ann.type, ann.level);
+
+    // Build hover message from all annotations on this line
+    const lineAnns = allByLine[line] || [ann];
+    const hoverMessages = lineAnns.map(a =>
+      `[${getTypeLabel(a.type, a.level)} L${a.level}] ${a.message}`
+    );
+
+    decorations.push({
+      range: new monaco.Range(line, 1, line, 1),
+      options: {
+        glyphMarginClassName: `lamp-gutter ${lampClass}`,
+        glyphMarginHoverMessage: { value: hoverMessages.join('\n\n') },
+        className: lineClass,
+        isWholeLine: true,
+      }
+    });
+  }
+
+  currentDecorations = editor.deltaDecorations(currentDecorations, decorations);
+}
+
+function clearLampDecorations() {
+  if (!editor) return;
+  currentDecorations = editor.deltaDecorations(currentDecorations, []);
+  lampAnnotations = [];
+  dismissLampPopup();
+}
+
+function setupLampClickHandler() {
+  if (!editor) return;
+
+  editor.onMouseDown(function(e) {
+    if (e.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) {
+      const line = e.target.position.lineNumber;
+      const lineAnns = lampAnnotations.filter(a => a.line === line);
+      if (lineAnns.length > 0) {
+        showLampPopup(line, lineAnns, e.event);
+      }
+    }
+  });
+
+  editor.onDidScrollChange(() => dismissLampPopup());
+}
+
+function showLampPopup(line, annotations, event) {
+  dismissLampPopup();
+
+  const pos = editor.getScrolledVisiblePosition({ lineNumber: line, column: 1 });
+  if (!pos) return;
+
+  const editorDom = document.getElementById('editor');
+  const editorRect = editorDom.getBoundingClientRect();
+
+  const popup = document.createElement('div');
+  popup.className = 'lamp-popup';
+
+  let html = '';
+  for (const ann of annotations) {
+    const badgeClass = getBadgeClass(ann.type, ann.level);
+    const typeClass = getTypeClass(ann.type, ann.level);
+    const typeLabel = getTypeLabel(ann.type, ann.level);
+
+    html += `<div class="lamp-popup-header">
+      <span class="lamp-popup-badge ${badgeClass}">${ann.level}</span>
+      <span class="lamp-popup-type ${typeClass}">${typeLabel}</span>
+      <button class="lamp-popup-close" onclick="dismissLampPopup()">&times;</button>
+    </div>
+    <div class="lamp-popup-message">${marked.parse(ann.message)}</div>`;
+  }
+  html += `<div class="lamp-popup-line">Line ${line}</div>`;
+
+  popup.innerHTML = html;
+  popup.style.top = (editorRect.top + pos.top + 20) + 'px';
+  popup.style.left = (editorRect.left + pos.left + 40) + 'px';
+
+  // Keep popup within viewport
+  document.body.appendChild(popup);
+  const popupRect = popup.getBoundingClientRect();
+  if (popupRect.right > window.innerWidth - 10) {
+    popup.style.left = (window.innerWidth - popupRect.width - 10) + 'px';
+  }
+  if (popupRect.bottom > window.innerHeight - 10) {
+    popup.style.top = (editorRect.top + pos.top - popupRect.height - 4) + 'px';
+  }
+
+  activeLampPopup = popup;
+
+  // Click outside to dismiss
+  setTimeout(() => {
+    document.addEventListener('mousedown', handlePopupClickOutside);
+  }, 0);
+}
+
+function handlePopupClickOutside(e) {
+  if (activeLampPopup && !activeLampPopup.contains(e.target)) {
+    dismissLampPopup();
+  }
+}
+
+function dismissLampPopup() {
+  if (activeLampPopup) {
+    activeLampPopup.remove();
+    activeLampPopup = null;
+  }
+  document.removeEventListener('mousedown', handlePopupClickOutside);
+}
+
+function startAnnotationPoll(chapter, exercise) {
+  if (annotationPollTimer) clearInterval(annotationPollTimer);
+
+  let elapsed = 0;
+  annotationPollTimer = setInterval(async () => {
+    elapsed += 3000;
+    if (elapsed > 45000) {
+      clearInterval(annotationPollTimer);
+      annotationPollTimer = null;
+      hideAnalysisLoading();
+      // If analysis timed out but output matched, give benefit of the doubt
+      if (pendingCelebration) {
+        triggerSuccessCelebration(pendingCelebration.exercise, pendingCelebration.exKey, null);
+        pendingCelebration = null;
+      }
+      return;
+    }
+
+    try {
+      const data = await api('GET', `/api/annotations/${chapter}/${exercise}`);
+      const annotations = data.annotations || [];
+      const hasAnnotations = annotations.length > 0;
+      const hasFeedback = data.observation || data.misconception || data.strength || data.errorAnalysis;
+
+      if (hasAnnotations) {
+        lampAnnotations = annotations;
+        applyLampDecorations(annotations);
+      }
+
+      // Only show results and stop polling when analysis is no longer pending
+      if (!data.pending && (hasAnnotations || hasFeedback || data.verdict != null)) {
+        showAnalysisResult(data);
+        clearInterval(annotationPollTimer);
+        annotationPollTimer = null;
+
+        // Handle deferred celebration based on Claude's verdict
+        if (pendingCelebration && data.verdict != null && data.verdict >= 7) {
+          triggerSuccessCelebration(pendingCelebration.exercise, pendingCelebration.exKey, data);
+          pendingCelebration = null;
+        } else if (pendingCelebration && data.verdict != null && data.verdict < 7) {
+          // Output was correct but approach needs work — don't celebrate
+          pendingCelebration = null;
+          setStatus('Almost there — see feedback below', false);
+        }
+      }
+    } catch (e) {
+      // Ignore polling errors
+    }
+  }, 3000);
+}
+
+
+
+// ─── Analysis Feedback UI ────────────────────────────────
+function showAnalysisLoading() {
+  const fb = document.getElementById('analysisFeedback');
+  const loading = document.getElementById('analysisLoading');
+  const result = document.getElementById('analysisResult');
+  if (!fb) return;
+  fb.style.display = 'block';
+  loading.style.display = 'flex';
+  result.innerHTML = '';
+  setStatus('Analyzing...', true);
+  // Scroll output panel so the spinner is visible
+  const panel = document.getElementById('outputPanel');
+  if (panel) setTimeout(() => panel.scrollTop = panel.scrollHeight, 50);
+}
+
+function hideAnalysisFeedback() {
+  const fb = document.getElementById('analysisFeedback');
+  if (fb) fb.style.display = 'none';
+}
+
+function hideAnalysisLoading() {
+  const loading = document.getElementById('analysisLoading');
+  if (loading) loading.style.display = 'none';
+  setStatus('Ctrl+Enter to run', false);
+}
+
+function showAnalysisResult(data) {
+  hideAnalysisLoading();
+  const result = document.getElementById('analysisResult');
+  if (!result) return;
+
+  const v = data.verdict;
+  let headerClass = 'fb-info';
+  let headerText = 'Claude\'s Feedback';
+
+  if (v != null && v >= 9) {
+    headerClass = 'fb-success';
+    headerText = `Excellent! (${v}/10)`;
+  } else if (v != null && v >= 7) {
+    headerClass = 'fb-success';
+    headerText = `Exercise passed (${v}/10)`;
+  } else if (v != null && v >= 4) {
+    headerClass = 'fb-warning';
+    headerText = `Almost there (${v}/10)`;
+  } else if (v != null && v < 4) {
+    headerClass = 'fb-error';
+    headerText = data.errorType && data.errorType !== 'none'
+      ? `${data.errorType} error (${v}/10)`
+      : `Needs work (${v}/10)`;
+  } else if (data.errorType && data.errorType !== 'none' && data.errorType !== '') {
+    headerClass = 'fb-error';
+    headerText = `${data.errorType} error detected`;
+  } else if (data.misconception) {
+    headerClass = 'fb-warning';
+    headerText = 'Learning Insight';
+  } else if (data.strength) {
+    headerClass = 'fb-success';
+    headerText = 'Nice work!';
+  }
+
+  let html = `<div class="feedback-header ${headerClass}">${escapeHtml(headerText)}</div>`;
+  html += '<div class="feedback-body">';
+
+  if (data.verdictReason) {
+    html += `<div style="margin-bottom: 4px; font-weight: 500;">${escapeHtml(data.verdictReason)}</div>`;
+  }
+  if (data.observation) {
+    html += `<div>${marked.parse(data.observation)}</div>`;
+  }
+  if (data.errorAnalysis && data.errorType && data.errorType !== 'none') {
+    html += `<div style="margin-top: 4px;">${marked.parse(data.errorAnalysis)}</div>`;
+  }
+  if (data.misconception) {
+    html += `<div style="margin-top: 4px; color: var(--peach);"><strong>Misconception:</strong> ${escapeHtml(data.misconception)}</div>`;
+  }
+  if (data.strength) {
+    html += `<div style="margin-top: 4px; color: var(--green);"><strong>Strength:</strong> ${escapeHtml(data.strength)}</div>`;
+  }
+
+  // Mention teaching annotations if present
+  const teachingAnns = (data.annotations || []).filter(a => a.type === 'style' || a.type === 'optimization');
+  if (teachingAnns.length > 0 && v != null && v >= 7) {
+    const styleCount = teachingAnns.filter(a => a.type === 'style').length;
+    const optCount = teachingAnns.filter(a => a.type === 'optimization').length;
+    let parts = [];
+    if (styleCount > 0) parts.push(`${styleCount} style tip${styleCount > 1 ? 's' : ''}`);
+    if (optCount > 0) parts.push(`${optCount} optimization hint${optCount > 1 ? 's' : ''}`);
+    html += `<div style="margin-top: 8px; font-size: 11px; color: var(--text-muted);">` +
+      `💡 ${parts.join(' and ')} in the editor — click the bulbs to explore</div>`;
+  }
+
+  html += '</div>';
+  result.innerHTML = html;
+  setStatus('Ctrl+Enter to run', false);
+  // Scroll output panel so the feedback is visible
+  const panel = document.getElementById('outputPanel');
+  if (panel) setTimeout(() => panel.scrollTop = panel.scrollHeight, 50);
+}
+
+// ─── Confetti Animation ──────────────────────────────────
+function launchConfetti() {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'confettiCanvas';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colors = ['#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#89b4fa', '#cba6f7', '#94e2d5', '#74c7ec'];
+  const particles = [];
+  for (let i = 0; i < 45; i++) {
+    particles.push({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+      y: canvas.height / 2,
+      vx: (Math.random() - 0.5) * 16,
+      vy: Math.random() * -14 - 4,
+      w: Math.random() * 8 + 4,
+      h: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.3,
+    });
+  }
+
+  const duration = 2500;
+  const start = performance.now();
+
+  function animate(now) {
+    const elapsed = now - start;
+    if (elapsed > duration) {
+      canvas.remove();
+      return;
+    }
+    const alpha = Math.max(0, 1 - (elapsed - duration * 0.6) / (duration * 0.4));
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = alpha;
+
+    for (const p of particles) {
+      p.vy += 0.35; // gravity
+      p.vx *= 0.98; // drag
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rotation += p.rotSpeed;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ─── Modal Chat Engine (shared by success & generate modals) ─
+// Both modals use the same pattern: Claude gets a hidden context prompt,
+// initiates the conversation, user sees only Claude's messages + their own replies.
+
+function buildModalChatAPI(chatAreaId, sendBtnId, modeName) {
+  let history = [];
+  let hiddenContext = '';
+  let onResponseCallback = null;
+
+  function render() {
+    const el = document.getElementById(chatAreaId);
+    if (history.length === 0) {
+      el.innerHTML = '<div class="chat-msg system"><span class="spinner"></span>&nbsp; Claude is thinking...</div>';
+      return;
+    }
+    el.innerHTML = history.map(msg => {
+      const content = msg.role === 'assistant' ? marked.parse(msg.content) : escapeHtml(msg.content);
+      return `<div class="chat-msg ${msg.role}">${content}</div>`;
+    }).join('');
+    el.scrollTop = el.scrollHeight;
+  }
+
+  async function sendToAPI(message) {
+    const btn = document.getElementById(sendBtnId);
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>';
+
+    let rawResponse = '';
+    try {
+      const historyText = history.map(m => `${m.role}: ${m.content}`).join('\n');
+      const fullMessage = hiddenContext
+        + (historyText ? '\n\nConversation so far:\n' + historyText : '')
+        + (message ? '\n\nUser says: ' + message : '');
+
+      const result = await api('POST', '/api/chat', {
+        mode: 'discovery',
+        message: fullMessage,
+        chapter: currentChapter ? currentChapter.title : '',
+        exercise: currentChapter && currentChapter.exercises
+          ? currentChapter.exercises[currentExerciseIdx]?.title || '' : '',
+        code: '',
+      });
+      if (result.error) {
+        history.push({ role: 'assistant', content: `Error: ${result.error}` });
+      } else {
+        rawResponse = result.response;
+        // Strip TOOL_CALL lines from visible message
+        const cleanContent = rawResponse.replace(/TOOL_CALL:\s*generate_chapter\s*\{[^}]+\}\s*/g, '').trim();
+        history.push({ role: 'assistant', content: cleanContent });
+        persistMessage(modeName, 'assistant', cleanContent);
+      }
+    } catch (err) {
+      history.push({ role: 'assistant', content: `Error: ${err.message}` });
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Send';
+    render();
+
+    // Fire callback with raw response so caller can detect signals
+    if (onResponseCallback && rawResponse) {
+      onResponseCallback(rawResponse);
+    }
+  }
+
+  return {
+    get history() { return history; },
+    reset() { history = []; hiddenContext = ''; },
+    setContext(ctx) { hiddenContext = ctx; },
+    onResponse(cb) { onResponseCallback = cb; },
+    render,
+    sendToAPI,
+  };
+}
+
+const successChat = buildModalChatAPI('successChatArea', 'btnSuccessSend', 'success');
+const generateChat = buildModalChatAPI('generateChatArea', 'btnGenerateSend', 'generate');
+
+// ─── Success Celebration & Modal ─────────────────────────
+function triggerSuccessCelebration(exercise, exKey, analysisData) {
+  launchConfetti();
+
+  // Auto-mark exercise complete
+  if (currentChapter) {
+    api('PUT', `/api/progress/${currentChapter.slug}/${exKey}`, { status: 'completed' }).then(() => {
+      loadProgressData();
+      renderExerciseTabs();
+      renderChapterList();
+    });
+    saveCode(true);
+  }
+
+  // Show success modal after a short delay
+  setTimeout(() => showSuccessModal(exercise, analysisData), 600);
+}
+
+async function showSuccessModal(exercise, analysisData) {
+  successChat.reset();
+  document.getElementById('successSubtitle').textContent =
+    `You completed "${exercise.title}" — Exercise ${exercise.number}`;
+  document.getElementById('successChatInput').value = '';
+  document.getElementById('successModal').style.display = 'flex';
+
+  const chapterTitle = currentChapter ? currentChapter.title : '';
+  const totalExercises = currentChapter ? currentChapter.exercises.length : 0;
+  const isFinalExercise = currentExerciseIdx + 1 >= totalExercises;
+
+  // Populate analysis section if we have data
+  const analysisEl = document.getElementById('successAnalysis');
+  const teachingHint = document.getElementById('teachingHint');
+  const stayBtn = document.getElementById('btnStayLearn');
+  const closeBtn = document.querySelector('#successModal .btn-cancel');
+  if (analysisData && analysisData.observation) {
+    const v = analysisData.verdict || 0;
+    const badge = document.getElementById('verdictBadge');
+    badge.textContent = `${v}/10`;
+    badge.className = 'verdict-badge ' + (v >= 9 ? 'v-green' : v >= 7 ? 'v-green' : v >= 4 ? 'v-yellow' : 'v-red');
+    document.getElementById('verdictReason').textContent = analysisData.verdictReason || '';
+    analysisEl.style.display = 'block';
+
+    // Check for teaching annotations (style/optimization)
+    const teachingAnns = (analysisData.annotations || []).filter(
+      a => a.type === 'style' || a.type === 'optimization'
+    );
+    if (teachingAnns.length > 0) {
+      const hasStyle = teachingAnns.some(a => a.type === 'style');
+      const hasOpt = teachingAnns.some(a => a.type === 'optimization');
+      let hintText = 'Claude left ';
+      if (hasStyle && hasOpt) hintText += 'style and optimization';
+      else if (hasStyle) hintText += 'style';
+      else hintText += 'optimization';
+      hintText += ' feedback in the editor — click the bulbs to learn more';
+      teachingHint.querySelector('span:last-child').textContent = hintText;
+      teachingHint.querySelector('.hint-lamp').className = 'hint-lamp ' + (hasStyle ? 'green' : 'blue');
+      teachingHint.style.display = 'flex';
+      // Only show "Review Feedback" for non-final exercises; for final, feedback is inline only
+      stayBtn.style.display = isFinalExercise ? 'none' : '';
+    } else {
+      teachingHint.style.display = 'none';
+      stayBtn.style.display = 'none';
+    }
+  } else {
+    analysisEl.style.display = 'none';
+    stayBtn.style.display = 'none';
+  }
+
+  // Update "Next Exercise" button text based on whether there are more exercises
+  const nextBtn = document.querySelector('#successModal .btn-next-exercise');
+  if (!isFinalExercise) {
+    nextBtn.innerHTML = 'Next Exercise &rarr;';
+  } else {
+    nextBtn.innerHTML = 'Generate Next Chapter &rarr;';
+  }
+
+  // Always show close button — user can dismiss and use "+ New Chapter" in topbar
+  closeBtn.style.display = '';
+
+  // For non-final exercises: hide the chat area entirely, just show analysis + next button
+  const chatArea = document.getElementById('successChatArea');
+  const inputRow = document.querySelector('#successModal .success-input-row');
+  if (!isFinalExercise) {
+    chatArea.style.display = 'none';
+    inputRow.style.display = 'none';
+  } else {
+    chatArea.style.display = '';
+    inputRow.style.display = '';
+  }
+
+  // Only fire discovery chat for the final exercise in a chapter
+  if (!isFinalExercise) return;
+
+  successChat.setContext(
+    `[System context — do NOT repeat this to the user]\n` +
+    `The student just completed the FINAL exercise "${exercise.title}" (Exercise ${exercise.number} of ${totalExercises}) in the "${chapterTitle}" chapter. They finished the entire chapter!\n` +
+    `The system prompt already contains their full conversation history and skill data.\n\n` +
+    `[Your task]\n` +
+    `Congratulate briefly (one sentence, reference something specific from their journey).\n` +
+    `Then suggest 2-3 next chapter topics as a numbered menu. Each: topic + one short reason.\n` +
+    `Keep total response under 400 chars. Be direct, no fluff.`
+  );
+
+  // Detect TOOL_CALL in success modal — user can pick a topic here too
+  let generationTriggeredFromSuccess = false;
+  successChat.onResponse(async (raw) => {
+    if (generationTriggeredFromSuccess) return;
+    const toolMatch = raw.match(/TOOL_CALL:\s*generate_chapter\s*(\{[^}]+\})/);
+    if (toolMatch) {
+      try {
+        const parsed = JSON.parse(toolMatch[1]);
+        if (parsed.topic) {
+          generationTriggeredFromSuccess = true;
+          // Close success modal, open generate modal with progress
+          document.getElementById('successModal').style.display = 'none';
+          document.getElementById('generateModal').style.display = 'flex';
+          generateChat.reset();
+          generateChat.history.push({ role: 'assistant', content: `Generating "${parsed.topic}" chapter...` });
+          generateChat.render();
+          await kickOffGeneration(parsed.topic, parsed.difficulty || 'beginner');
+        }
+      } catch (e) { /* ignore parse errors */ }
+    }
+  });
+
+  successChat.render(); // shows spinner
+  successChat.sendToAPI(''); // initial — no user message, Claude starts
+}
+
+function sendSuccessChatMessage() {
+  const input = document.getElementById('successChatInput');
+  const message = input.value.trim();
+  if (!message) return;
+
+  successChat.history.push({ role: 'user', content: message });
+  persistMessage('success', 'user', message);
+  input.value = '';
+  successChat.render();
+  successChat.sendToAPI(message);
+}
+
+function stayAndLearn() {
+  document.getElementById('successModal').style.display = 'none';
+  // Scroll to the editor so the user can see the teaching annotations
+  document.getElementById('editor').scrollIntoView({ behavior: 'smooth' });
+}
+
+function hideSuccessModal(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('successModal').style.display = 'none';
+}
+
+function goToNextExercise() {
+  document.getElementById('successModal').style.display = 'none';
+  if (currentChapter && currentChapter.exercises && currentExerciseIdx + 1 < currentChapter.exercises.length) {
+    selectExercise(currentExerciseIdx + 1);
+  } else {
+    // No more exercises in this chapter — open the "what's next" dialog
+    showGenerateModal();
+  }
+}
+
+// ─── Conversation Persistence ────────────────────────────
+function persistMessage(mode, role, content) {
+  const chapter = currentChapter ? currentChapter.slug : '';
+  const exercise = currentChapter && currentChapter.exercises
+    ? `exercise-${currentChapter.exercises[currentExerciseIdx]?.number || 0}` : '';
+  api('POST', '/api/conversations', { mode, chapter, exercise, role, content });
+}
+
+// ─── Utilities ───────────────────────────────────────────
+let statusTimer = null;
+function setStatus(text, loading) {
+  const el = document.getElementById('statusText');
+  el.textContent = text;
+  if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+  if (!loading) {
+    statusTimer = setTimeout(() => { el.textContent = 'Ctrl+Enter to run'; statusTimer = null; }, 3000);
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// ─── Keyboard shortcuts ─────────────────────────────────
+document.addEventListener('keydown', e => {
+  // Escape to close modals and lamp popup
+  if (e.key === 'Escape') {
+    document.getElementById('generateModal').style.display = 'none';
+    document.getElementById('successModal').style.display = 'none';
+    dismissLampPopup();
+  }
+});
+
+// ─── Start ───────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>

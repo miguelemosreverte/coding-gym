@@ -1,0 +1,12 @@
+{
+  "language": "python",
+  "languageDisplayName": "Python",
+  "fileExtension": ".py",
+  "monacoLanguageId": "python",
+  "runCommand": [
+    "python3",
+    "solution.py"
+  ],
+  "starterTemplate": "# Databricks Interview Prep\n# Write your solution below\n\ndef solution():\n    pass\n\nif __name__ == \"__main__\":\n    solution()\n",
+  "port": 0
+}
