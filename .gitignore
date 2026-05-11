@@ -1,5 +1,12 @@
 # Compiled binary
 progex
 
+# CLI artifacts
+.gym-server
+.gym-server.log
+
+# Stray runtime files
+data/
+
 # OS files
 .DS_Store

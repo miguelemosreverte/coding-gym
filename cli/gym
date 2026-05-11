@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""gym — Coding Gym CLI.
+
+A small, stdlib-only Python CLI that drives the Coding Gym web server
+(http://127.0.0.1:8080 by default): list books and chapters, read and save
+solutions, run code, read the learner profile, open pages in the browser,
+and capture screenshots with headless Chrome.
+
+Env:
+    GYM_URL      Base URL of the running gym server (default: http://127.0.0.1:8080)
+    GYM_CHROME   Path to Chrome (default: macOS Google Chrome.app)
+
+Run `gym help` for the full command list.
+"""
+from __future__ import annotations
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any
+
+GYM_URL = os.environ.get("GYM_URL", "http://127.0.0.1:8080").rstrip("/")
+CHROME = os.environ.get(
+    "GYM_CHROME",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+)
+
+
+# ─── HTTP ─────────────────────────────────────────────────────────────
+
+class GymError(RuntimeError):
+    pass
+
+
+def api(method: str, path: str, body: Any = None, *, timeout: int = 30) -> Any:
+    url = GYM_URL + path
+    data = None
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            if not raw:
+                return None
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError:
+                return raw.decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode("utf-8", errors="replace")
+        raise GymError(f"{method} {path} → http {e.code}: {msg.strip()}") from None
+    except urllib.error.URLError as e:
+        raise GymError(f"cannot reach {url}: {e.reason}") from None
+
+
+def out(v: Any) -> None:
+    if v is None:
+        return
+    if isinstance(v, str):
+        sys.stdout.write(v if v.endswith("\n") else v + "\n")
+    else:
+        print(json.dumps(v, indent=2, ensure_ascii=False))
+
+
+def need(args: list[str], n: int, usage: str) -> None:
+    if len(args) < n:
+        sys.exit(f"usage: gym {usage}")
+
+
+# ─── URL builders ─────────────────────────────────────────────────────
+
+def url_home() -> str:
+    return GYM_URL + "/"
+
+
+def url_book(slug: str) -> str:
+    return f"{GYM_URL}/index.html?book={urllib.parse.quote(slug)}"
+
+
+def url_exercise(slug: str, chapter: str, exercise: int | str) -> str:
+    return f"{url_book(slug)}#{chapter}/{exercise}"
+
+
+def url_profile(slug: str) -> str:
+    return f"{GYM_URL}/profile.html?book={urllib.parse.quote(slug)}"
+
+
+# ─── Commands: discovery ──────────────────────────────────────────────
+
+def cmd_books(_: list[str]) -> None:
+    books = api("GET", "/api/books")
+    if not books:
+        out("(no books — create one with the web UI)")
+        return
+    for b in books:
+        s = b.get("stats") or {}
+        line = (
+            f"{b.get('icon','📖')}  {b['slug']:<24}  "
+            f"{s.get('completedExercises',0):>3}/{s.get('totalExercises',0):<3}  "
+            f"{s.get('progressPercent',0):>3}%   {b.get('title','')}"
+        )
+        print(line)
+
+
+def cmd_book(args: list[str]) -> None:
+    need(args, 1, "book <slug>")
+    out(api("GET", f"/api/books/{args[0]}"))
+
+
+def cmd_chapters(args: list[str]) -> None:
+    need(args, 1, "chapters <slug>")
+    chs = api("GET", f"/api/books/{args[0]}/chapters") or []
+    for c in chs:
+        ex = c.get("exerciseCount", "?")
+        print(f"{c.get('slug',''):<32}  {ex:>2} ex   {c.get('title','')}")
+
+
+def cmd_chapter(args: list[str]) -> None:
+    need(args, 2, "chapter <slug> <chapter-slug>")
+    out(api("GET", f"/api/books/{args[0]}/chapters/{args[1]}"))
+
+
+def cmd_progress(args: list[str]) -> None:
+    need(args, 1, "progress <slug>")
+    out(api("GET", f"/api/books/{args[0]}/progress"))
+
+
+# ─── Commands: work ───────────────────────────────────────────────────
+
+def cmd_solution(args: list[str]) -> None:
+    need(args, 3, "solution <slug> <chapter> <exercise#>")
+    r = api("GET", f"/api/books/{args[0]}/solutions/{args[1]}/{args[2]}")
+    if isinstance(r, dict) and "code" in r:
+        sys.stdout.write(r["code"])
+        if not r["code"].endswith("\n"):
+            sys.stdout.write("\n")
+    else:
+        out(r)
+
+
+def cmd_save(args: list[str]) -> None:
+    need(args, 4, "save <slug> <chapter> <exercise#> <file>")
+    code = sys.stdin.read() if args[3] == "-" else open(args[3]).read()
+    out(api(
+        "PUT",
+        f"/api/books/{args[0]}/solutions/{args[1]}/{args[2]}",
+        {"code": code},
+    ))
+
+
+def cmd_run(args: list[str]) -> None:
+    if len(args) < 2:
+        sys.exit("usage: gym run <slug> --file <path>|--stdin|<code>")
+    slug = args[0]
+    rest = args[1:]
+    if rest[0] == "--file":
+        code = open(rest[1]).read()
+    elif rest[0] == "--stdin" or rest[0] == "-":
+        code = sys.stdin.read()
+    else:
+        code = " ".join(rest)
+    r = api("POST", f"/api/books/{slug}/run", {"code": code}, timeout=120)
+    if isinstance(r, dict):
+        if "stdout" in r:
+            sys.stdout.write(r["stdout"])
+        if r.get("stderr"):
+            sys.stderr.write(r["stderr"])
+        if "exitCode" in r:
+            sys.exit(int(r["exitCode"]))
+    else:
+        out(r)
+
+
+# ─── Commands: profile ────────────────────────────────────────────────
+
+def cmd_profile(args: list[str]) -> None:
+    need(args, 1, "profile <slug>")
+    out(api("GET", f"/api/books/{args[0]}/profile/summary"))
+
+
+def cmd_skills(args: list[str]) -> None:
+    need(args, 1, "skills <slug>")
+    out(api("GET", f"/api/books/{args[0]}/profile/skills"))
+
+
+def cmd_errors(args: list[str]) -> None:
+    need(args, 1, "errors <slug>")
+    out(api("GET", f"/api/books/{args[0]}/profile/errors"))
+
+
+def cmd_insights(args: list[str]) -> None:
+    need(args, 1, "insights <slug>")
+    out(api("GET", f"/api/books/{args[0]}/profile/insights"))
+
+
+# ─── Commands: URLs + open ────────────────────────────────────────────
+
+def _resolve_url(args: list[str]) -> str:
+    if not args or args[0] == "home":
+        return url_home()
+    kind = args[0]
+    rest = args[1:]
+    if kind == "book":
+        need(rest, 1, "url book <slug>")
+        return url_book(rest[0])
+    if kind == "exercise":
+        need(rest, 3, "url exercise <slug> <chapter> <exercise#>")
+        return url_exercise(rest[0], rest[1], rest[2])
+    if kind == "profile":
+        need(rest, 1, "url profile <slug>")
+        return url_profile(rest[0])
+    sys.exit(f"unknown url target: {kind}")
+
+
+def cmd_url(args: list[str]) -> None:
+    print(_resolve_url(args))
+
+
+def cmd_open(args: list[str]) -> None:
+    target = _resolve_url(args)
+    opener = "open" if sys.platform == "darwin" else "xdg-open"
+    subprocess.run([opener, target], check=False)
+    print(target)
+
+
+# ─── Commands: screenshots ────────────────────────────────────────────
+
+def _chrome(*extra: str) -> None:
+    if not os.path.exists(CHROME):
+        sys.exit(f"Chrome not found at {CHROME} (set GYM_CHROME=...)")
+    subprocess.run(
+        [
+            CHROME,
+            "--headless=new",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            "--no-first-run",
+            *extra,
+        ],
+        check=False,
+    )
+
+
+def cmd_shot(args: list[str]) -> None:
+    if len(args) < 2:
+        sys.exit("usage: gym shot <url-or-path> <out.png> [--width N --height N --wait MS]")
+    target, outpath = args[0], args[1]
+    width, height, wait = 1440, 900, 1500
+    i = 2
+    while i < len(args):
+        if args[i] == "--width":
+            width = int(args[i + 1]); i += 2
+        elif args[i] == "--height":
+            height = int(args[i + 1]); i += 2
+        elif args[i] == "--wait":
+            wait = int(args[i + 1]); i += 2
+        else:
+            sys.exit(f"unknown flag: {args[i]}")
+    if "://" not in target:
+        target = GYM_URL + ("" if target.startswith("/") else "/") + target
+    outpath = os.path.abspath(outpath)
+    os.makedirs(os.path.dirname(outpath) or ".", exist_ok=True)
+    _chrome(
+        f"--window-size={width},{height}",
+        f"--virtual-time-budget={wait}",
+        f"--screenshot={outpath}",
+        target,
+    )
+    if not os.path.exists(outpath):
+        sys.exit("screenshot failed (no output file)")
+    print(f"{outpath}  ({os.path.getsize(outpath)} bytes)")
+
+
+def cmd_shots(args: list[str]) -> None:
+    """Capture a standard set of screenshots for all books.
+
+    Output: <out>/01-home.png, <out>/02-<slug>-exercise.png, <out>/03-<slug>-profile.png
+    """
+    out_dir = "docs/screenshots"
+    i = 0
+    while i < len(args):
+        if args[i] == "--out":
+            out_dir = args[i + 1]; i += 2
+        else:
+            sys.exit(f"unknown flag: {args[i]}")
+    os.makedirs(out_dir, exist_ok=True)
+
+    cmd_shot([url_home(), os.path.join(out_dir, "01-home.png")])
+
+    books = api("GET", "/api/books") or []
+    for n, b in enumerate(books, start=2):
+        slug = b["slug"]
+        # Pick a representative exercise: first chapter, exercise 1
+        chs = api("GET", f"/api/books/{slug}/chapters") or []
+        if chs:
+            ch = chs[0]["slug"]
+            cmd_shot([
+                url_exercise(slug, ch, 1),
+                os.path.join(out_dir, f"{n:02d}-{slug}-exercise.png"),
+                "--wait", "3000",
+            ])
+        cmd_shot([
+            url_profile(slug),
+            os.path.join(out_dir, f"{n:02d}-{slug}-profile.png"),
+            "--wait", "2500",
+        ])
+    print(f"\nwrote screenshots to {out_dir}/")
+
+
+# ─── Commands: server lifecycle ───────────────────────────────────────
+
+PID_FILE = os.path.expanduser("~/.coding-gym.pid")
+
+
+def _server_listening(port: int) -> bool:
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1).close()
+        return True
+    except Exception:
+        return False
+
+
+def cmd_up(args: list[str]) -> None:
+    port = 8080
+    i = 0
+    while i < len(args):
+        if args[i] == "--port":
+            port = int(args[i + 1]); i += 2
+        else:
+            sys.exit(f"unknown flag: {args[i]}")
+    if _server_listening(port):
+        print(f"already up at http://127.0.0.1:{port}/")
+        return
+    if not shutil.which("go"):
+        sys.exit("go not installed")
+    print("building…")
+    bin_path = os.path.abspath(".gym-server")
+    r = subprocess.run(["go", "build", "-o", bin_path, "."], capture_output=True)
+    if r.returncode != 0:
+        sys.exit(r.stderr.decode() or "build failed")
+    print(f"starting on :{port}…")
+    log = open(".gym-server.log", "w")
+    env = {**os.environ, "PORT": str(port)}
+    p = subprocess.Popen([bin_path], stdout=log, stderr=subprocess.STDOUT, env=env)
+    with open(PID_FILE, "w") as f:
+        f.write(str(p.pid))
+    for _ in range(40):
+        if _server_listening(port):
+            print(f"up at http://127.0.0.1:{port}/  (pid {p.pid}, logs: .gym-server.log)")
+            return
+        time.sleep(0.25)
+    sys.exit("server did not start in time")
+
+
+def cmd_down(_: list[str]) -> None:
+    if not os.path.exists(PID_FILE):
+        print("no pid file; nothing to stop")
+        return
+    pid = int(open(PID_FILE).read().strip())
+    try:
+        os.kill(pid, 15)
+        print(f"sent SIGTERM to {pid}")
+    except ProcessLookupError:
+        print(f"pid {pid} already gone")
+    os.remove(PID_FILE)
+
+
+def cmd_status(_: list[str]) -> None:
+    base = GYM_URL.rsplit(":", 1)
+    port = int(base[1]) if len(base) > 1 and base[1].isdigit() else 8080
+    print(f"target: {GYM_URL}")
+    print(f"listening: {_server_listening(port)}")
+    if os.path.exists(PID_FILE):
+        print(f"pid: {open(PID_FILE).read().strip()}")
+
+
+# ─── Dispatcher ───────────────────────────────────────────────────────
+
+HELP = """gym — Coding Gym CLI
+
+Discovery:
+  gym books                              list books with progress
+  gym book <slug>                        book detail (chapters + stats)
+  gym chapters <slug>                    list chapters
+  gym chapter <slug> <chSlug>            chapter content (markdown)
+  gym progress <slug>                    progress JSON
+
+Work:
+  gym solution <slug> <chSlug> <n>       print current solution
+  gym save <slug> <chSlug> <n> <file>    save solution (use - for stdin)
+  gym run <slug> --file <path>           run code (also: --stdin or inline)
+
+Profile:
+  gym profile <slug>                     summary
+  gym skills <slug>                      current skills
+  gym errors <slug>                      error patterns
+  gym insights <slug>                    insights
+
+Web UI:
+  gym url [home|book <s>|exercise <s> <ch> <n>|profile <s>]
+  gym open [same as `url`]               opens in default browser
+
+Screenshots (headless Chrome):
+  gym shot <url-or-path> <out.png> [--width N --height N --wait MS]
+  gym shots [--out DIR]                  capture standard set
+
+Server:
+  gym up [--port N]                      go build + run in background
+  gym down                               stop background server
+  gym status
+
+Env:
+  GYM_URL     base URL  (default: http://127.0.0.1:8080)
+  GYM_CHROME  Chrome path
+"""
+
+DISPATCH = {
+    "books": cmd_books,
+    "book": cmd_book,
+    "chapters": cmd_chapters,
+    "chapter": cmd_chapter,
+    "progress": cmd_progress,
+    "solution": cmd_solution,
+    "save": cmd_save,
+    "run": cmd_run,
+    "profile": cmd_profile,
+    "skills": cmd_skills,
+    "errors": cmd_errors,
+    "insights": cmd_insights,
+    "url": cmd_url,
+    "open": cmd_open,
+    "shot": cmd_shot,
+    "shots": cmd_shots,
+    "up": cmd_up,
+    "down": cmd_down,
+    "status": cmd_status,
+}
+
+
+def main(argv: list[str]) -> None:
+    if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
+        sys.stdout.write(HELP)
+        return
+    cmd = argv[1]
+    fn = DISPATCH.get(cmd)
+    if not fn:
+        sys.exit(f"unknown command: {cmd}\n\n{HELP}")
+    try:
+        fn(argv[2:])
+    except GymError as e:
+        sys.exit(str(e))
+
+
+if __name__ == "__main__":
+    main(sys.argv)

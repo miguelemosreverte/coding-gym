@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coding Gym — Claude-generated programming exercises in your browser</title>
+<meta name="description" content="A local IDE that turns Claude into a curriculum: progressive exercise books, a Monaco editor, an in-page runner, and a learning profile that tracks every error you make.">
+<style>
+:root {
+  --bg-primary: #1e1e2e;
+  --bg-secondary: #181825;
+  --bg-tertiary: #313244;
+  --bg-surface: #262637;
+  --text-primary: #cdd6f4;
+  --text-secondary: #a6adc8;
+  --text-muted: #6c7086;
+  --accent: #89b4fa;
+  --accent-hover: #74c7ec;
+  --green: #a6e3a1;
+  --yellow: #f9e2af;
+  --red: #f38ba8;
+  --peach: #fab387;
+  --mauve: #cba6f7;
+  --border: #45475a;
+  --radius: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(at 12% 0%, rgba(137, 180, 250, 0.10) 0px, transparent 50%),
+    radial-gradient(at 88% 0%, rgba(203, 166, 247, 0.08) 0px, transparent 50%);
+  background-attachment: fixed;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 22px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(8px);
+}
+.topbar h1 { font-size: 14px; font-weight: 600; color: var(--accent); }
+.topbar nav { display: flex; gap: 18px; font-size: 12px; }
+.topbar nav a { color: var(--text-secondary); }
+.topbar nav a:hover { color: var(--text-primary); text-decoration: none; }
+.topbar .gh {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+.topbar .gh:hover { background: var(--accent); color: var(--bg-primary); text-decoration: none; }
+
+.container { max-width: 1100px; margin: 0 auto; padding: 0 22px; }
+
+/* ─── Hero ───────────────────────────────────────────────── */
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero .eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--mauve);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  margin-bottom: 22px;
+}
+.hero h1 {
+  font-size: 44px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin-bottom: 18px;
+  background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero p.lede {
+  font-size: 16px;
+  color: var(--text-secondary);
+  max-width: 640px;
+  margin: 0 auto 30px;
+}
+.hero-buttons { display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.btn {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.btn-primary { background: var(--accent); color: var(--bg-primary); }
+.btn-primary:hover { background: var(--accent-hover); text-decoration: none; }
+.btn-ghost {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+.btn-ghost:hover { background: var(--bg-tertiary); text-decoration: none; }
+
+/* ─── Section ────────────────────────────────────────────── */
+section { padding: 56px 0; }
+.section-head { margin-bottom: 32px; }
+.section-head h2 {
+  font-size: 24px;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+.section-head h2 .accent { color: var(--accent); }
+.section-head p { color: var(--text-secondary); font-size: 14px; max-width: 640px; }
+
+/* ─── Screenshot showcase ────────────────────────────────── */
+.shots { display: grid; gap: 18px; }
+.shot {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 880px) {
+  .shot { grid-template-columns: 1.6fr 1fr; }
+  .shot.reverse { grid-template-columns: 1fr 1.6fr; }
+  .shot.reverse .shot-body { order: -1; }
+}
+.shot-img {
+  background: var(--bg-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  border-right: 1px solid var(--border);
+}
+.shot.reverse .shot-img { border-right: 0; border-left: 1px solid var(--border); }
+.shot-img img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.shot-body { padding: 28px 26px; }
+.shot-body h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+.shot-body h3 .tag {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--bg-tertiary);
+  color: var(--peach);
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 8px;
+  letter-spacing: 0.06em;
+}
+.shot-body p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.shot-body ul { list-style: none; font-size: 13px; color: var(--text-secondary); }
+.shot-body ul li { padding: 4px 0; padding-left: 18px; position: relative; }
+.shot-body ul li::before {
+  content: "›";
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+}
+
+/* ─── Features grid ──────────────────────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+.card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 22px 20px;
+}
+.card .icon { font-size: 22px; margin-bottom: 12px; }
+.card h4 { font-size: 14px; margin-bottom: 6px; color: var(--text-primary); }
+.card p { font-size: 12.5px; color: var(--text-secondary); }
+
+/* ─── Code block ─────────────────────────────────────────── */
+pre, code {
+  font-family: inherit;
+  font-size: 12.5px;
+}
+pre {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  overflow-x: auto;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.prompt { color: var(--green); }
+.dim { color: var(--text-muted); }
+.kw { color: var(--mauve); }
+.str { color: var(--green); }
+.num { color: var(--peach); }
+
+.cli-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+@media (min-width: 900px) {
+  .cli-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* ─── Footer ─────────────────────────────────────────────── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 36px 0 48px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+footer a { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>📖 coding-gym</h1>
+  <nav>
+    <a href="#tour">Tour</a>
+    <a href="#cli">CLI</a>
+    <a href="#features">Features</a>
+    <a href="#start">Quick start</a>
+  </nav>
+  <a class="gh" href="https://github.com/miguelemosreverte/coding-gym">GitHub →</a>
+</div>
+
+<section class="hero container">
+  <span class="eyebrow">Local-first • Claude-authored exercises • Go binary + Monaco editor</span>
+  <h1>Turn Claude into a curriculum.</h1>
+  <p class="lede">
+    Coding Gym is a tiny local server that ships you Claude-generated programming books — chapters
+    of progressive exercises with theory, hints, expected output and a built-in runner. Solve them
+    in a Monaco IDE; the gym watches every run and builds a learning profile of where you stumble.
+  </p>
+  <div class="hero-buttons">
+    <a class="btn btn-primary" href="https://github.com/miguelemosreverte/coding-gym">View on GitHub</a>
+    <a class="btn btn-ghost" href="#start">Quick start →</a>
+  </div>
+</section>
+
+<section id="tour" class="container">
+  <div class="section-head">
+    <h2>A guided <span class="accent">tour</span>.</h2>
+    <p>Three pages, one binary. Open a book, solve an exercise, watch the profile grow.</p>
+  </div>
+
+  <div class="shots">
+    <article class="shot">
+      <div class="shot-img">
+        <img src="screenshots/01-home.png" alt="Coding Gym home — list of books with progress bars">
+      </div>
+      <div class="shot-body">
+        <h3>Bookshelf <span class="tag">/</span></h3>
+        <p>The home page lists every book you've created. Each card carries a language tag, a progress bar, and a one-click resume into the last exercise you touched.</p>
+        <ul>
+          <li>Multi-language: Go, Python, anything you give it a run command for</li>
+          <li>Per-book progress, total chapters, completed exercises</li>
+          <li>"Resume" jumps back to your last exercise, hash and all</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="shot reverse">
+      <div class="shot-img">
+        <img src="screenshots/02-go-exercises-exercise.png" alt="Coding Gym exercise IDE — Monaco editor on the left, exercise description on the right">
+      </div>
+      <div class="shot-body">
+        <h3>Exercise IDE <span class="tag">/index.html</span></h3>
+        <p>Monaco editor on the left, exercise description on the right. Every exercise comes with difficulty, expected output, hints, and a starter snippet. Hit <code>Ctrl+Enter</code> to run.</p>
+        <ul>
+          <li>Full Monaco syntax highlighting per language</li>
+          <li>Server-side runner — no Docker, no setup beyond the binary</li>
+          <li>Chapters and exercises are tabs at the top; the URL is shareable</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="shot">
+      <div class="shot-img">
+        <img src="screenshots/02-go-exercises-profile.png" alt="Learning Profile — timeline of completed exercises and skill growth chart">
+      </div>
+      <div class="shot-body">
+        <h3>Learning Profile <span class="tag">/profile.html</span></h3>
+        <p>Everything the gym observes about you, plotted. Exercises done, total runs, average attempts, an error breakdown by kind (compile / logic / runtime), and a per-chapter skill-growth chart over time.</p>
+        <ul>
+          <li>Completion timeline coloured by chapter</li>
+          <li>Skill growth chart per topic — see where you actually got stronger</li>
+          <li>Error patterns and insights surfaced for Claude to coach you on</li>
+        </ul>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="cli" class="container">
+  <div class="section-head">
+    <h2>And a <span class="accent">CLI</span> that drives the whole thing.</h2>
+    <p>
+      <code>gym</code> is a pure-stdlib Python CLI that talks to the local HTTP API. It lists
+      books, prints chapters as markdown, saves solutions, runs your code, queries your profile, and
+      captures screenshots via headless Chrome — handy for both humans and agents.
+    </p>
+  </div>
+
+  <div class="cli-grid">
+    <pre><span class="prompt">$</span> gym books
+<span class="dim">📖  go-exercises               24/26    92%   Go Exercises
+🧱  python-exercises            0/3      0%   Databricks</span>
+
+<span class="prompt">$</span> gym chapters go-exercises
+<span class="dim">01-variables-and-types             3 ex   Variables and Types
+02-array-gap-analysis              3 ex   Array Gap Analysis
+03-two-pointers                    3 ex   Two Pointers
+04-hash-maps                       3 ex   Hash Maps
+05-sorting-algorithms              3 ex   Sorting Algorithms
+06-greedy-algorithms               3 ex   Greedy Algorithms
+07-sliding-window                  3 ex   Sliding Window</span>
+
+<span class="prompt">$</span> gym url exercise go-exercises 03-two-pointers 1
+<span class="dim">http://127.0.0.1:8080/index.html?book=go-exercises#03-two-pointers/1</span></pre>
+
+    <pre><span class="prompt">$</span> gym solution go-exercises 03-two-pointers 1 &gt; sol.go
+<span class="prompt">$</span> vim sol.go    <span class="dim"># …edit…</span>
+<span class="prompt">$</span> gym save go-exercises 03-two-pointers 1 sol.go
+<span class="prompt">$</span> gym run  go-exercises --file sol.go
+<span class="dim">[1 2 4 7]
+ok</span>
+
+<span class="prompt">$</span> gym profile go-exercises
+<span class="dim">{
+  <span class="str">"totalRuns"</span>: <span class="num">427</span>,
+  <span class="str">"avgAttempts"</span>: <span class="num">17.8</span>,
+  <span class="str">"errors"</span>: { <span class="str">"compile"</span>: <span class="num">38</span>, <span class="str">"logic"</span>: <span class="num">108</span>, <span class="str">"runtime"</span>: <span class="num">5</span> }
+}</span>
+
+<span class="prompt">$</span> gym shots <span class="dim"># captures home + every book's exercise &amp; profile</span></pre>
+  </div>
+</section>
+
+<section id="features" class="container">
+  <div class="section-head">
+    <h2>What's <span class="accent">inside</span>.</h2>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="icon">🤖</div>
+      <h4>Claude-authored chapters</h4>
+      <p>Books are markdown files generated chapter-by-chapter; each chapter is a topic + theory + a handful of exercises with hints and expected outputs.</p>
+    </div>
+    <div class="card">
+      <div class="icon">⚡</div>
+      <h4>Single Go binary</h4>
+      <p>One executable. Embeds the HTML, serves the API, runs your code, and persists the learner profile in a local SQLite DB.</p>
+    </div>
+    <div class="card">
+      <div class="icon">📝</div>
+      <h4>Monaco IDE</h4>
+      <p>The same editor as VS Code, in the browser. Syntax highlighting, multi-cursor, the lot. Ctrl+Enter runs.</p>
+    </div>
+    <div class="card">
+      <div class="icon">📊</div>
+      <h4>Profile that watches</h4>
+      <p>Every run is logged. Error type, attempts, time-to-pass. The profile page plots skill growth per chapter.</p>
+    </div>
+    <div class="card">
+      <div class="icon">🪶</div>
+      <h4>Stdlib-only CLI</h4>
+      <p>One Python file, no pip install, no virtualenv. Curl-grade dependency surface.</p>
+    </div>
+    <div class="card">
+      <div class="icon">📸</div>
+      <h4>Headless screenshots</h4>
+      <p><code>gym shots</code> drives Chrome headless to capture the standard set of pages — useful for docs, blog posts, or agent flows.</p>
+    </div>
+  </div>
+</section>
+
+<section id="start" class="container">
+  <div class="section-head">
+    <h2>Quick <span class="accent">start</span>.</h2>
+    <p>You need Go 1.22+, Python 3, and (optionally) Chrome for screenshots.</p>
+  </div>
+
+  <pre><span class="prompt">$</span> git clone https://github.com/miguelemosreverte/coding-gym
+<span class="prompt">$</span> cd coding-gym
+
+<span class="dim"># Build &amp; run the server (port 8080)</span>
+<span class="prompt">$</span> ./cli/gym up
+<span class="dim">building…
+starting on :8080…
+up at http://127.0.0.1:8080/  (pid 91182, logs: .gym-server.log)</span>
+
+<span class="dim"># Open the bookshelf</span>
+<span class="prompt">$</span> ./cli/gym open
+
+<span class="dim"># Or just talk to it from the shell</span>
+<span class="prompt">$</span> ./cli/gym books
+<span class="prompt">$</span> ./cli/gym chapter go-exercises 03-two-pointers</pre>
+</section>
+
+<footer class="container">
+  <p>
+    Built with Claude · Catppuccin Mocha · <a href="https://github.com/miguelemosreverte/coding-gym">github.com/miguelemosreverte/coding-gym</a>
+  </p>
+</footer>
+
+</body>
+</html>
