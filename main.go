@@ -328,6 +328,7 @@ func initDB(book *BookContext) {
 	book.DB.Exec(`ALTER TABLE insights ADD COLUMN pass INTEGER DEFAULT 0`)
 	book.DB.Exec(`ALTER TABLE insights ADD COLUMN verdict INTEGER DEFAULT 0`)
 	book.DB.Exec(`ALTER TABLE insights ADD COLUMN verdict_reason TEXT DEFAULT ''`)
+	book.DB.Exec(`ALTER TABLE insights ADD COLUMN proposed_fix TEXT DEFAULT ''`)
 
 	log.Println("Learner profile database initialized")
 }
@@ -350,6 +351,7 @@ type AnalysisResult struct {
 	Strength      string             `json:"strength"`
 	Verdict       int                `json:"verdict"`
 	VerdictReason string             `json:"verdict_reason"`
+	ProposedFix   string             `json:"proposed_fix"`
 	SkillUpdates  []SkillUpdate      `json:"skill_updates"`
 	Todos         []TodoItem         `json:"todos"`
 	ChapterSuggs  []ChapterSuggItem  `json:"chapter_suggestions"`
@@ -411,7 +413,14 @@ Current skill scores:
 %s
 
 Analyze the submission and return ONLY a JSON object (no markdown fences, no extra text) with this exact structure:
-{"observation":"brief observation about code quality","misconception":"any misconception detected or empty string","error_type":"compile|runtime|timeout|logic|none","error_analysis":"analysis of error or empty string","verdict":8,"verdict_reason":"one sentence explaining the score","skill_updates":[{"topic":"topic_name","delta":-2}],"todos":[{"topic":"topic_name","description":"what to study","priority":5}],"annotations":[{"line":5,"level":4,"type":"warning","message":"learning insight for this line"}]}
+{"observation":"brief observation about code quality","misconception":"any misconception detected or empty string","error_type":"compile|runtime|timeout|logic|none","error_analysis":"analysis of error or empty string","verdict":8,"verdict_reason":"one sentence explaining the score","proposed_fix":"complete corrected code or empty string","skill_updates":[{"topic":"topic_name","delta":-2}],"todos":[{"topic":"topic_name","description":"what to study","priority":5}],"annotations":[{"line":5,"level":4,"type":"warning","message":"learning insight for this line"}]}
+
+CRITICAL RULES for proposed_fix:
+- When verdict < 7 (compile error, runtime error, wrong output, or logic bug): work out what the student was ATTEMPTING to do, then write the complete corrected version of their code as proposed_fix.
+- proposed_fix must be the FULL file content (raw code, no markdown fences, no line numbers), runnable as-is.
+- Preserve the student's approach, structure, and variable names — fix only what is broken. Do NOT rewrite it your way or upgrade it to a fancier solution.
+- Example: if they wrote assignment statements inside a list literal, they probably meant a loop that builds the list — give them that loop with their own names.
+- When verdict >= 7: proposed_fix MUST be an empty string.
 
 CRITICAL RULES for error_type and verdict:
 - If the actual output matches the expected output exactly: error_type MUST be "none".
@@ -766,6 +775,92 @@ type ChatResponse struct {
 }
 
 func callClaude(systemPrompt, userMessage string, timeout ...time.Duration) (string, error) {
+	return callClaudeModel("", systemPrompt, userMessage, timeout...)
+}
+
+// loadDotEnv reads KEY=VALUE lines from .env in the working directory and
+// sets any that aren't already in the environment. Missing file is fine.
+func loadDotEnv() {
+	data, err := os.ReadFile(".env")
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok || os.Getenv(key) != "" {
+			continue
+		}
+		os.Setenv(key, strings.Trim(strings.TrimSpace(value), `"'`))
+	}
+}
+
+// callCerebras hits the OpenAI-compatible Cerebras chat completions API.
+// Returns an error if CEREBRAS_API_KEY is unset so callers can fall back.
+func callCerebras(systemPrompt, userMessage string, timeout ...time.Duration) (string, error) {
+	apiKey := os.Getenv("CEREBRAS_API_KEY")
+	if apiKey == "" {
+		return "", fmt.Errorf("CEREBRAS_API_KEY not set")
+	}
+	t := 60 * time.Second
+	if len(timeout) > 0 {
+		t = timeout[0]
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), t)
+	defer cancel()
+
+	payload, err := json.Marshal(map[string]interface{}{
+		"model": "gpt-oss-120b",
+		"messages": []map[string]string{
+			{"role": "system", "content": systemPrompt},
+			{"role": "user", "content": userMessage},
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://api.cerebras.ai/v1/chat/completions", bytes.NewReader(payload))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", fmt.Errorf("cerebras: decode response: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("cerebras: HTTP %d: %s", resp.StatusCode, result.Error.Message)
+	}
+	if len(result.Choices) == 0 {
+		return "", fmt.Errorf("cerebras: empty choices")
+	}
+	return strings.TrimSpace(result.Choices[0].Message.Content), nil
+}
+
+// callClaudeModel invokes the claude CLI; model may be an alias like "haiku"
+// for fast/cheap calls, or "" to use the CLI's default model.
+func callClaudeModel(model, systemPrompt, userMessage string, timeout ...time.Duration) (string, error) {
 	t := 120 * time.Second
 	if len(timeout) > 0 {
 		t = timeout[0]
@@ -774,7 +869,11 @@ func callClaude(systemPrompt, userMessage string, timeout ...time.Duration) (str
 	defer cancel()
 
 	fullPrompt := fmt.Sprintf("[System Instructions]\n%s\n\n[User Message]\n%s", systemPrompt, userMessage)
-	cmd := exec.CommandContext(ctx, "claude", "-p", fullPrompt)
+	args := []string{"-p", fullPrompt}
+	if model != "" {
+		args = append(args, "--model", model)
+	}
+	cmd := exec.CommandContext(ctx, "claude", args...)
 
 	// Strip CLAUDECODE env var to avoid nested session errors
 	env := os.Environ()
@@ -804,6 +903,7 @@ type RunRequest struct {
 	Code     string `json:"code"`
 	Chapter  string `json:"chapter"`
 	Exercise string `json:"exercise"`
+	Debug    string `json:"debug,omitempty"` // temporary: client state diagnostics
 }
 
 type RunResponse struct {
@@ -1024,6 +1124,10 @@ Generate exactly 3 exercises with increasing difficulty. Make the exercises prac
 		break
 	}
 
+	// Try out every exercise before publishing: solve it, run it, and make
+	// the Expected Output whatever the code ACTUALLY prints.
+	content = verifyExerciseExpectedOutputs(book, slug, content)
+
 	// Save to file
 	path := filepath.Join(book.Dir, "data", "chapters", slug+".md")
 	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
@@ -1031,6 +1135,120 @@ Generate exactly 3 exercises with increasing difficulty. Make the exercises prac
 	}
 
 	return slug, nil
+}
+
+// ─── Exercise Verification by Execution ──────────────────────────────────────
+//
+// Generated expected outputs are predictions, not facts — the model writes
+// them without running anything, so totals and edge cases can be hallucinated
+// (e.g. a chapter shipping per-line values that sum to $1999 next to an
+// expected total of $2024). The fix: the generator must try out what it
+// proposes. For each exercise we have an AI complete the starter code's
+// TODOs, execute the result in the book's runner, and rewrite the Expected
+// Output block with the output that actually happened.
+
+func verifyExerciseExpectedOutputs(book *BookContext, chapterSlug, content string) string {
+	_, exercises := parseExercises(content)
+	for _, ex := range exercises {
+		if ex.StarterCode == "" || ex.ExpectedOutput == "" {
+			continue
+		}
+		solution, output, err := solveAndRunExercise(book, ex)
+		if err != nil {
+			log.Printf("[Verify] Exercise %d (%s): could not obtain a working solution: %v — expected output stays unverified", ex.Number, ex.Title, err)
+			continue
+		}
+
+		// Persist the proven solution as a reference artifact
+		solDir := filepath.Join(book.Dir, "data", "solutions", chapterSlug)
+		os.MkdirAll(solDir, 0755)
+		os.WriteFile(filepath.Join(solDir, fmt.Sprintf("exercise-%d-reference%s", ex.Number, book.Config.FileExtension)), []byte(solution), 0644)
+
+		actual := strings.TrimSpace(output)
+		if actual == strings.TrimSpace(ex.ExpectedOutput) {
+			log.Printf("[Verify] Exercise %d: expected output confirmed by execution", ex.Number)
+			continue
+		}
+		log.Printf("[Verify] Exercise %d: generated expected output was wrong — replacing with executed output", ex.Number)
+		content = replaceExpectedOutput(content, ex.Number, actual)
+	}
+	return content
+}
+
+// solveAndRunExercise completes the exercise's TODOs and executes the result,
+// feeding runtime errors back to the model for up to 3 attempts.
+func solveAndRunExercise(book *BookContext, ex Exercise) (code, output string, err error) {
+	system := "You are an expert programmer. Return ONLY raw code — no markdown fences, no commentary."
+	prompt := fmt.Sprintf(`Complete every TODO in this %s exercise's starter code so the program fully satisfies the description. Keep all non-TODO lines exactly as they are.
+
+Exercise description and requirements:
+%s
+
+Starter code:
+%s
+
+Return the complete runnable program, raw code only.`, book.Config.LanguageDisplayName, ex.Content, ex.StarterCode)
+
+	for attempt := 1; attempt <= 3; attempt++ {
+		response, cErr := callCerebras(system, prompt)
+		if cErr != nil {
+			response, cErr = callClaude(system, prompt, 3*time.Minute)
+			if cErr != nil {
+				return "", "", cErr
+			}
+		}
+		candidate := stripCodeFences(response)
+		run := runCode(book, candidate)
+		if run.ExitCode == 0 {
+			return candidate, run.Output, nil
+		}
+		prompt += fmt.Sprintf("\n\nYOUR PREVIOUS ATTEMPT FAILED WITH:\n%s\n\nFix it and return the complete corrected program, raw code only.", run.Output)
+	}
+	return "", "", fmt.Errorf("no working solution after 3 attempts")
+}
+
+// stripCodeFences removes a wrapping ```lang ... ``` fence if present.
+func stripCodeFences(s string) string {
+	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, "```") {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	if len(lines) < 2 {
+		return s
+	}
+	lines = lines[1:] // drop opening fence (with optional language tag)
+	for i := len(lines) - 1; i >= 0; i-- {
+		if strings.TrimSpace(lines[i]) == "```" {
+			lines = append(lines[:i], lines[i+1:]...)
+			break
+		}
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+// replaceExpectedOutput rewrites the **Expected Output** fenced block of one
+// exercise section inside the chapter markdown.
+func replaceExpectedOutput(content string, exNum int, actual string) string {
+	header := fmt.Sprintf("## Exercise %d:", exNum)
+	start := strings.Index(content, header)
+	if start == -1 {
+		return content
+	}
+	end := len(content)
+	if next := strings.Index(content[start+1:], "\n## Exercise "); next != -1 {
+		end = start + 1 + next
+	}
+	section := content[start:end]
+
+	re := regexp.MustCompile("(?s)(\\*\\*Expected Output\\*\\*:\\s*\\n```[^\\n]*\\n).*?\\n?```")
+	loc := re.FindStringSubmatchIndex(section)
+	if loc == nil {
+		return content
+	}
+	// Splice manually (ReplaceAllString would mangle $ signs in program output)
+	newSection := section[:loc[3]] + actual + "\n```" + section[loc[1]:]
+	return content[:start] + newSection + content[end:]
 }
 
 // ─── Two-Phase Chapter Generation (V2) ──────────────────────────────────────
@@ -2026,7 +2244,13 @@ func runAnalysis(book *BookContext, chapter, exercise, code, output, triggerType
 		)
 	}
 
-	response, err := callClaude("You are a learning analytics engine. Return only valid JSON.", prompt)
+	// Cerebras first (near-instant), claude haiku as fallback
+	const analysisSystem = "You are a learning analytics engine. Return only valid JSON."
+	response, err := callCerebras(analysisSystem, prompt)
+	if err != nil {
+		log.Printf("Cerebras analysis failed (%v), falling back to claude haiku", err)
+		response, err = callClaudeModel("haiku", analysisSystem, prompt)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -2053,10 +2277,10 @@ func runAnalysis(book *BookContext, chapter, exercise, code, output, triggerType
 
 func storeAnalysisResults(book *BookContext, chapter, exercise, code, output, triggerType string, result *AnalysisResult) {
 	book.DB.Exec(
-		`INSERT INTO insights (chapter, exercise, trigger_type, observation, misconception, strength, verdict, verdict_reason)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO insights (chapter, exercise, trigger_type, observation, misconception, strength, verdict, verdict_reason, proposed_fix)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		chapter, exercise, triggerType, result.Observation, result.Misconception, result.Strength,
-		result.Verdict, result.VerdictReason,
+		result.Verdict, result.VerdictReason, result.ProposedFix,
 	)
 
 	if result.ErrorType != "" && result.ErrorType != "none" {
@@ -2157,6 +2381,7 @@ type AnnotationsResponse struct {
 	ErrorAnalysis string           `json:"errorAnalysis,omitempty"`
 	Verdict       *int             `json:"verdict"`
 	VerdictReason string           `json:"verdictReason,omitempty"`
+	ProposedFix   string           `json:"proposedFix,omitempty"`
 	Pending       bool             `json:"pending"`
 }
 
@@ -2204,10 +2429,10 @@ func handleGetAnnotations(w http.ResponseWriter, r *http.Request) {
 	var verdictInt int
 	var insightTime string
 	err2 := book.DB.QueryRow(
-		`SELECT observation, misconception, strength, verdict, verdict_reason, created_at FROM insights
+		`SELECT observation, misconception, strength, verdict, verdict_reason, proposed_fix, created_at FROM insights
 		 WHERE chapter = ? AND exercise = ?
 		 ORDER BY created_at DESC LIMIT 1`, chapter, exercise,
-	).Scan(&resp.Observation, &resp.Misconception, &resp.Strength, &verdictInt, &resp.VerdictReason, &insightTime)
+	).Scan(&resp.Observation, &resp.Misconception, &resp.Strength, &verdictInt, &resp.VerdictReason, &resp.ProposedFix, &insightTime)
 	if err2 == nil {
 		resp.Verdict = &verdictInt
 	}
@@ -2519,6 +2744,9 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	log.Printf("[Run] book=%s chapter=%q exercise=%q codeLen=%d", book.Slug, req.Chapter, req.Exercise, len(req.Code))
+	if req.Debug != "" {
+		log.Printf("[Run][client-debug] %s ua=%q", req.Debug, r.UserAgent())
+	}
 
 	result := runCode(book, req.Code)
 	jsonResponse(w, result, http.StatusOK)
@@ -3655,11 +3883,17 @@ Output ONLY valid JSON, no markdown fences, no explanation.`
 	slug := bookPlan.Language + "-exercises"
 	bookRegistryMu.RLock()
 	_, exists := bookRegistry[slug]
-	bookRegistryMu.RUnlock()
 	if exists {
-		sendEvent(map[string]interface{}{"stage": "Book already exists: " + slug, "progress": 100, "error": "duplicate"})
-		return
+		// De-dupe: append a numeric suffix so multiple books can share a language
+		for i := 2; ; i++ {
+			candidate := fmt.Sprintf("%s-exercises-%d", bookPlan.Language, i)
+			if _, taken := bookRegistry[candidate]; !taken {
+				slug = candidate
+				break
+			}
+		}
 	}
+	bookRegistryMu.RUnlock()
 
 	bookDir := filepath.Join("books", slug)
 	os.MkdirAll(filepath.Join(bookDir, "data", "chapters"), 0755)
@@ -3786,6 +4020,10 @@ func corsMiddleware(next http.Handler) http.Handler {
 func main() {
 	os.MkdirAll("books", 0755)
 	os.MkdirAll("static", 0755)
+	loadDotEnv()
+	if os.Getenv("CEREBRAS_API_KEY") != "" {
+		log.Printf("Cerebras API key loaded — analysis will use Cerebras (gpt-oss-120b)")
+	}
 	migrateFromFlatStructure()
 	loadAllBooks()
 	startAnalysisWorker()
